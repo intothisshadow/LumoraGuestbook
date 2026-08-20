@@ -70,6 +70,26 @@ if (!defined('LGB_VERSION')) {
 }
 
 /**
+ * Whether config/config.php exists and completed a successful install —
+ * usable standalone before bootstrap.php (which requires a config file to
+ * already exist) has run, so a public entry point can redirect to the
+ * installer instead of failing.
+ */
+if (!function_exists('lgb_is_installed')) {
+    function lgb_is_installed(): bool
+    {
+        if (!is_file(LGB_CONFIG_FILE)) {
+            return false;
+        }
+
+        /** @var array{installed?: bool} $config */
+        $config = require LGB_CONFIG_FILE;
+
+        return !empty($config['installed']);
+    }
+}
+
+/**
  * Base URL is derived at request time (protocol + host + install
  * subdirectory) rather than hardcoded, so the same codebase works whether
  * it's installed at the domain root or in a subdirectory. Config can still

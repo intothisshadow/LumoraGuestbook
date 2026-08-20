@@ -101,6 +101,7 @@ admin_notice($notice);
 <?php if ($bans === []): ?>
     <p>No IP addresses are banned.</p>
 <?php else: ?>
+    <div class="lgba-table-scroll">
     <table class="lgba-table">
         <thead><tr><th>IP Address</th><th>Reason</th><th>Banned</th><th></th></tr></thead>
         <tbody>
@@ -121,6 +122,7 @@ admin_notice($notice);
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
 <h2>Whitelisted IP Addresses</h2>
@@ -137,6 +139,7 @@ admin_notice($notice);
 <?php if ($whitelist === []): ?>
     <p>No IP addresses are whitelisted.</p>
 <?php else: ?>
+    <div class="lgba-table-scroll">
     <table class="lgba-table">
         <thead><tr><th>IP Address</th><th>Reason</th><th>Added</th><th></th></tr></thead>
         <tbody>
@@ -157,6 +160,7 @@ admin_notice($notice);
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
 <?php admin_footer(); ?>

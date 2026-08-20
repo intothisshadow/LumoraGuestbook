@@ -124,12 +124,10 @@ if (is_dir(LGB_SESSIONS_DIR)) {
 
 session_name($lgbConfigFile['session_name']);
 
-$sessionHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
-    'secure' => $sessionHttps,
+    'secure' => lgb_is_https(),
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
@@ -139,3 +137,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 \LumoraGuestbook\Services\GuestbookConfig::load();
+
+// A visitor with a valid "remember me" cookie but no active admin session
+// (e.g. the PHPSESSID cookie expired at browser close) gets transparently
+// re-authenticated here, before any page-level require-login check runs —
+// see AuthService::attemptRememberLogin() for the token-rotation details.
+if (!\LumoraGuestbook\Services\AuthService::isLoggedIn()) {
+    \LumoraGuestbook\Services\AuthService::checkRememberCookie();
+}

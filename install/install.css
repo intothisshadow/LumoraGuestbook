@@ -78,6 +78,14 @@ form label {
   margin-bottom: .9rem;
 }
 
+.lgb-install-hint {
+  display: block;
+  color: var(--lgb-install-muted);
+  font-weight: normal;
+  font-size: .8rem;
+  margin-top: .25rem;
+}
+
 form label input {
   display: block;
   width: 100%;

@@ -15,9 +15,13 @@ and the whole thing can be completely reskinned without touching PHP.
 
 1. Upload the contents of this directory to your server.
 2. Create a MySQL/MariaDB database and a user with full privileges on it.
-3. Visit `install/index.php` in your browser and follow the wizard: it
-   tests your database connection, creates the schema, creates your admin
-   account, and writes `config/config.php`.
+3. Visit `index.php` (or go straight to `install/index.php`) in your
+   browser — before a `config/config.php` exists, the front page redirects
+   to the installer automatically. Follow the wizard: it tests your
+   database connection, creates the schema, creates your admin account,
+   and writes `config/config.php`. The Website URL field pre-fills with a
+   guess based on the domain you're installing on; edit it if your
+   guestbook is hosted somewhere other than the site it belongs to.
 4. When the wizard finishes, click **Finish & Remove Installer** — this
    deletes the `install/` directory for you. A leftover installer is a
    security surface on a deployed site, so don't skip this step.
@@ -55,7 +59,8 @@ LumoraGuestbook/
 
 - Sign the book with name, message, optional email/website, optional
   private entries
-- Admin moderation: approve, delete, reply, ban by IP
+- Admin moderation: approve, delete, reply, ban by IP; optional "Remember
+  me" persistent login
 - Honeypot + time-trap + banned-IP-list + optional logic-question spam
   defenses — all plain, readable code, nothing obfuscated
 - Fully themeable public pages via `{TOKEN}` templates and CSS custom
@@ -89,7 +94,16 @@ owner admin account can then update in either of two ways:
 Both paths back up `config.php` and the database before touching anything,
 and offer a rollback (of config + database only — file changes are not
 rolled back, so keep your own server-level backup as well) if something
-goes wrong partway through.
+goes wrong partway through. If an update session is interrupted (browser
+closed, connection dropped) the Updates page detects the stuck session and
+offers **Resume**, continuing from whichever stage it last completed
+instead of starting over — the same Abort/Roll Back controls remain
+available if it looks unrecoverable.
+
+A release can declare the minimum PHP version it needs via a `min_php` key
+in its `version.php` (e.g. `'min_php' => '8.2.0'`). If the server's PHP
+version doesn't meet it, the update stops automatically before any
+application files are replaced.
 
 ## License
 

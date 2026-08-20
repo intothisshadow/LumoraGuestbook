@@ -39,8 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $username = trim((string) ($_POST['username'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
+        $remember = isset($_POST['remember']);
 
         if (AuthService::attemptLogin($username, $password)) {
+            $admin = AuthService::currentAdmin();
+            if ($remember && $admin !== null) {
+                $token = AuthService::createRememberToken($admin['id']);
+                AuthService::setRememberCookie($token['selector'], $token['validator']);
+            }
+
             lgb_redirect('dashboard.php');
         }
 
@@ -64,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php echo lgb_csrf_field(); ?>
         <label>Username <input type="text" name="username" required autofocus></label>
         <label>Password <input type="password" name="password" required></label>
+        <label class="lgba-checkbox"><input type="checkbox" name="remember"> Remember me</label>
         <button type="submit">Log In</button>
     </form>
     <p class="lgba-login-links"><a href="forgot-password.php">Forgot password?</a></p>

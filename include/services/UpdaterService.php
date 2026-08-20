@@ -284,6 +284,10 @@ final class UpdaterService
             'download_url' => $release['download_url'],
             'download_name' => $release['download_name'] ?? ("LumoraGuestbook-v{$release['version']}.zip"),
             'sha256_url' => $release['sha256_url'],
+            // Not knowable from GitHub's release metadata alone — populated
+            // once stageValidate() has extracted and read the release's own
+            // version.php out of the downloaded archive.
+            'min_php_required' => null,
             'started_at' => time(),
             'last_stage' => null,
             'failed_stage' => null,
@@ -346,13 +350,19 @@ final class UpdaterService
             }
         }
 
-        if ($versionPhpContents === null || !preg_match("/'version'\\s*=>\\s*'([0-9][0-9A-Za-z.\\-]*)'/", $versionPhpContents, $m)) {
+        $meta = $versionPhpContents !== null ? self::parseVersionMeta($versionPhpContents) : ['version' => null, 'min_php' => null];
+
+        if ($meta['version'] === null) {
             $zip->close();
             throw new RuntimeException('Could not find a valid version.php in the uploaded archive.');
         }
 
-        $version = $m[1];
+        $version = $meta['version'];
         $zip->close();
+
+        if ($meta['min_php'] !== null && version_compare(PHP_VERSION, $meta['min_php'], '<')) {
+            throw new RuntimeException("This release requires PHP {$meta['min_php']} or newer; this server is running PHP " . PHP_VERSION . '.');
+        }
 
         self::ensureStorageDir();
         $destination = LGB_UPDATES_DIR . '/' . self::archiveFilename($version);
@@ -367,6 +377,7 @@ final class UpdaterService
             'download_url' => null,
             'download_name' => self::archiveFilename($version),
             'sha256_url' => null,
+            'min_php_required' => $meta['min_php'],
             'started_at' => time(),
             'last_stage' => null,
             'failed_stage' => null,
@@ -384,6 +395,31 @@ final class UpdaterService
     private static function archiveFilename(string $version): string
     {
         return 'lumora-guestbook-v' . preg_replace('/[^0-9A-Za-z.\-]/', '', $version) . '.zip';
+    }
+
+    /**
+     * Reads `version` and `min_php` out of a version.php file's raw source
+     * via regex — deliberately never `include`d/executed, since the file
+     * comes from an uploaded or downloaded archive that hasn't been
+     * validated yet at the point this is normally called. `min_php` is
+     * optional in that convention (older releases won't have it), so a
+     * missing match is not an error.
+     *
+     * @return array{version: string|null, min_php: string|null}
+     */
+    private static function parseVersionMeta(string $versionPhpContents): array
+    {
+        $version = null;
+        if (preg_match("/'version'\\s*=>\\s*'([0-9][0-9A-Za-z.\\-]*)'/", $versionPhpContents, $m)) {
+            $version = $m[1];
+        }
+
+        $minPhp = null;
+        if (preg_match("/'min_php'\\s*=>\\s*'([0-9][0-9A-Za-z.\\-]*)'/", $versionPhpContents, $m)) {
+            $minPhp = $m[1];
+        }
+
+        return ['version' => $version, 'min_php' => $minPhp];
     }
 
     /** @return array<string, mixed> */
@@ -566,7 +602,7 @@ final class UpdaterService
      * skips re-downloading, exactly like resuming an interrupted session.
      *
      * @param array{version: string, download_url: string|null, download_name: string|null, sha256_url: string|null} $release
-     * @return array{version: string, size: int, sha256: string, seconds: float, path: string}
+     * @return array{version: string, size: int, sha256: string, seconds: float, path: string, min_php: string|null, php_compatible: bool}
      */
     public static function redownloadRelease(array $release): array
     {
@@ -593,6 +629,7 @@ final class UpdaterService
         self::verifyArchive($path, $fileName, $release['sha256_url']);
 
         $sha256 = hash_file('sha256', $path);
+        $minPhp = self::peekMinPhp($path);
 
         self::log("Re-downloaded v{$release['version']} ($size bytes) for review.");
 
@@ -602,7 +639,38 @@ final class UpdaterService
             'sha256' => $sha256 !== false ? $sha256 : '',
             'seconds' => round(microtime(true) - $started, 1),
             'path' => $path,
+            'min_php' => $minPhp,
+            'php_compatible' => $minPhp === null || version_compare(PHP_VERSION, $minPhp, '>='),
         ];
+    }
+
+    /**
+     * Reads `min_php` out of a downloaded (not yet extracted or replaced)
+     * archive's version.php, for the "Re-download Release" preview — a
+     * best-effort look, never blocking: an unreadable/missing version.php
+     * just means the compatibility check can't be shown yet, not an error,
+     * since the real enforcement happens later in stageValidate().
+     */
+    private static function peekMinPhp(string $archivePath): ?string
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($archivePath, ZipArchive::RDONLY) !== true) {
+            return null;
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if ($name !== false && (str_ends_with($name, '/version.php') || $name === 'version.php')) {
+                $contents = $zip->getFromIndex($i);
+                $zip->close();
+
+                return $contents !== false ? self::parseVersionMeta($contents)['min_php'] : null;
+            }
+        }
+
+        $zip->close();
+
+        return null;
     }
 
     private static function httpGet(string $url): string
@@ -760,11 +828,26 @@ final class UpdaterService
             }
         }
 
+        // version.php is read as raw text, never `include`d — this is
+        // still an unreplaced release archive at this point, only one
+        // step past the path-traversal checks in stageExtract().
+        $meta = self::parseVersionMeta((string) file_get_contents($releaseRoot . '/version.php'));
+
         $lock = self::lockOrFail();
         $lock['release_root'] = $releaseRoot;
+        $lock['min_php_required'] = $meta['min_php'];
         self::writeLock($lock);
 
-        return 'Extracted release structure looks valid.';
+        if ($meta['min_php'] !== null && version_compare(PHP_VERSION, $meta['min_php'], '<')) {
+            throw new RuntimeException(
+                "This release requires PHP {$meta['min_php']} or newer; this server is running PHP "
+                . PHP_VERSION . '. Upgrade PHP before installing this update — no application files have been changed.'
+            );
+        }
+
+        return $meta['min_php'] !== null
+            ? "Extracted release structure looks valid (requires PHP {$meta['min_php']}+, compatible)."
+            : 'Extracted release structure looks valid.';
     }
 
     private static function findReleaseRoot(string $dir, int $depth = 0): ?string

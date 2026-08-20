@@ -26,6 +26,7 @@
     var progressLog = document.getElementById('lgba-update-log');
     var resultBox = document.getElementById('lgba-update-result');
     var backupCompleted = false;
+    var pendingResumeIndex = 0;
 
     // ── Release source tabs (GitHub / Manual Update) ──────────────────────
     var sourceTabs = document.querySelectorAll('[data-lgba-source-tab]');
@@ -94,7 +95,43 @@
     function showRecoveryButtons() {
         var wrap = document.getElementById('lgba-update-recovery');
         wrap.hidden = false;
+        document.getElementById('lgba-resume-btn').hidden = false;
         document.getElementById('lgba-rollback-btn').hidden = !backupCompleted;
+    }
+
+    /**
+     * Called on page load when an orphaned/stuck lock file already exists
+     * (e.g. the admin closed the tab mid-update). Re-renders the stage
+     * list showing what already completed, so Resume can pick up with
+     * runStage() at the right index instead of restarting from scratch —
+     * each stage is safe to re-run (download/verify skip already-fetched
+     * files, replace/migrate are idempotent), so retrying a failed stage
+     * in place is also safe.
+     */
+    function resumeFromLock(lock) {
+        progressPanel.hidden = false;
+        resultBox.hidden = true;
+        renderStageList();
+        progressLog.innerHTML = '';
+
+        var lastIndex = lock.last_stage ? STAGES.indexOf(lock.last_stage) : -1;
+        for (var i = 0; i <= lastIndex; i++) {
+            setStageState(STAGES[i], 'done');
+        }
+
+        backupCompleted = lastIndex >= STAGES.indexOf('backup');
+
+        if (lock.failed_stage && STAGES.indexOf(lock.failed_stage) >= 0) {
+            pendingResumeIndex = STAGES.indexOf(lock.failed_stage);
+            setStageState(STAGES[pendingResumeIndex], 'failed');
+            appendLog('Previous attempt failed at: ' + STAGE_LABELS[STAGES[pendingResumeIndex]] + '. Click Resume to retry.');
+        } else {
+            pendingResumeIndex = lastIndex + 1;
+            appendLog('An update session is already in progress. Click Resume to continue from: '
+                + (STAGE_LABELS[STAGES[pendingResumeIndex]] || 'the start') + '.');
+        }
+
+        showRecoveryButtons();
     }
 
     function runStage(index) {
@@ -189,6 +226,14 @@
         });
     }
 
+    var resumeButton = document.getElementById('lgba-resume-btn');
+    if (resumeButton) {
+        resumeButton.addEventListener('click', function () {
+            resultBox.hidden = true;
+            runStage(pendingResumeIndex);
+        });
+    }
+
     var rollbackButton = document.getElementById('lgba-rollback-btn');
     if (rollbackButton) {
         rollbackButton.addEventListener('click', function () {
@@ -237,10 +282,19 @@
             post('ajax_update_perform.php', csrfBody({ do: 'redownload' })).then(function (result) {
                 redownloadButton.disabled = false;
                 redownloadButton.textContent = 'Re-download Release';
-                redownloadResult.className = 'lgba-alert ' + (result.success ? 'lgba-alert-success' : 'lgba-alert-error');
-                redownloadResult.textContent = result.success
-                    ? 'Downloaded v' + result.version + ' (' + (result.size / 1024 / 1024).toFixed(1) + ' MB) in ' + result.seconds + 's. SHA-256: ' + result.sha256
-                    : result.message;
+                var incompatible = result.success && result.min_php && !result.php_compatible;
+                redownloadResult.className = 'lgba-alert ' + (!result.success ? 'lgba-alert-error' : (incompatible ? 'lgba-alert-warning' : 'lgba-alert-success'));
+                if (result.success) {
+                    var text = 'Downloaded v' + result.version + ' (' + (result.size / 1024 / 1024).toFixed(1) + ' MB) in ' + result.seconds + 's. SHA-256: ' + result.sha256;
+                    if (result.min_php) {
+                        text += incompatible
+                            ? '. Requires PHP ' + result.min_php + '+ — this server does not meet that yet, do not install until PHP is upgraded.'
+                            : '. Requires PHP ' + result.min_php + '+ (compatible with this server).';
+                    }
+                    redownloadResult.textContent = text;
+                } else {
+                    redownloadResult.textContent = result.message;
+                }
                 redownloadResult.hidden = false;
             });
         });
@@ -276,4 +330,8 @@
             });
         });
     });
+
+    if (window.LGBA_UPDATE_LOCK) {
+        resumeFromLock(window.LGBA_UPDATE_LOCK);
+    }
 })();

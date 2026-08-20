@@ -74,6 +74,19 @@ if (!function_exists('lgb_csrf_verify')) {
     }
 }
 
+if (!function_exists('lgb_is_https')) {
+    /**
+     * Used to decide the `secure` flag on every cookie this application
+     * sets (session, CSRF-adjacent, remember-me) — never trust a request
+     * as HTTPS without checking, since a `secure` cookie sent over plain
+     * HTTP would silently be dropped by the browser instead of erroring.
+     */
+    function lgb_is_https(): bool
+    {
+        return !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    }
+}
+
 if (!function_exists('lgb_client_ip')) {
     /**
      * Deliberately reads REMOTE_ADDR only. Trusting X-Forwarded-For without

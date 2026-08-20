@@ -9,6 +9,19 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ### Added
 
+- Front page now redirects to `install/` instead of showing a plain "not
+  installed" message when no `config/config.php` exists yet. The
+  installer's Website URL field is also pre-filled with a guess detected
+  from the request (scheme, host, and subdirectory) instead of starting
+  blank — still a normal editable field, for a guestbook hosted on a
+  different domain than the site it belongs to.
+- Admin login "Remember me": a persistent, 30-day login cookie (split
+  selector/validator token, hashed at rest, one per device — logging in
+  elsewhere doesn't sign out another device). Rotates on every silent
+  re-login and revokes every token for the account if a cookie is ever
+  reused after being copied (tampered validator), matching Lumora
+  Gallery's own remember-me design. Every remembered device is signed out
+  automatically when the account's password changes.
 - Admin → Updates page: a summary card at the top (installed version,
   database schema status, install path, update status, release channel,
   last checked, and update source/repository) for an at-a-glance view
@@ -68,6 +81,14 @@ infrastructure (`PHP Test Suite/`) is not documented either.
   configured (no PHP warning at all), so every `lgb_send_mail()` call site
   (new-entry notification, reply notification, password reset email) now
   checks its return value and logs a failure instead of losing it silently.
+- Updates page: a stuck/orphaned update session (browser closed or
+  connection dropped mid-update) can now be **resumed** from wherever it
+  last left off, instead of only offering Abort/Roll Back — each stage is
+  safe to re-run or retry in place. A release can also declare the minimum
+  PHP version it needs via a `min_php` key in `version.php`; if the
+  server's PHP doesn't meet it, the update stops automatically before any
+  application files are replaced, and the "Re-download Release" action
+  shows the requirement up front.
 
 ### Changed
 
@@ -78,6 +99,15 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ### Fixed
 
+- Admin panel mobile layout: the top nav (`.lgba-nav`) had no wrapping
+  behavior, so on a narrow viewport its own content forced the whole page
+  wider than the screen instead of wrapping onto a second line — every
+  nav link past "Dashboard" was pushed off-screen with no way to reach
+  it. Also added `flex-wrap` to the entries filter tabs and pagination
+  (same latent gap, just not yet visible with today's short lists), and
+  wrapped every admin `<table>` in a scrollable container so a wide table
+  (e.g. the Updates page's System Status list) scrolls on its own instead
+  of taking the whole page with it.
 - `admin/update.php`'s "Manual Update" ZIP upload form was nested inside
   the same conditional as the "Update via GitHub" button, which only
   renders once a GitHub check has already found an available update —
@@ -105,3 +135,26 @@ infrastructure (`PHP Test Suite/`) is not documented either.
   pointless for sessions (meaningless after a restore) and a mild exposure
   in a downloadable ZIP. Now excluded, along with skipping (rather than
   failing the whole backup on) any single unreadable file.
+- `admin.css`'s `button` rule set `display: inline-block` on every button,
+  which — author stylesheets always beat the browser's UA stylesheet,
+  regardless of selector specificity — silently defeated the native
+  `[hidden] { display: none }` behavior for any `<button hidden>` on the
+  page. Found while verifying the new Resume feature against the preview
+  install: the Roll Back button stayed visibly on-screen even though its
+  own `hidden` property was correctly `true`. Fixed with an explicit
+  `[hidden] { display: none !important; }` rule, restoring correct
+  show/hide behavior for every conditionally-hidden button in the admin
+  panel, not just this one.
+- `install/index.php`'s self-deletion (`deleteInstallerDirectory()`)
+  removed every file and subdirectory *inside* `install/` but never the
+  `install/` directory itself, so a site that had already clicked through
+  "Finish" was left with an empty `install/` directory forever: the admin
+  panel's "install/ is still present" warning banner never stopped
+  showing (its `is_dir()` check stayed true), and its own "Go to the
+  installer to remove it" link led to a permanent 403 (root `.htaccess`
+  sets `Options -Indexes`, and an index-less directory with indexing off
+  is a 403 in Apache, not a 404) with no installer file left inside to fix
+  it from. `deleteInstallerDirectory()` now also removes `install/`
+  itself. A site already stuck in this state needs the now-empty
+  `install/` directory removed by hand once (FTP/File Manager) — this fix
+  only prevents it from happening on future installs and updates.

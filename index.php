@@ -17,6 +17,16 @@ declare(strict_types=1);
  * @since 0.1.0
  */
 
+require_once __DIR__ . '/core-paths.php';
+require_once __DIR__ . '/include/functions.php';
+
+// Checked ahead of bootstrap.php (which requires a config file to already
+// exist and would otherwise just echo a plain "not installed" message) so
+// a visitor lands on the installer instead of a dead end.
+if (!lgb_is_installed()) {
+    lgb_redirect(lgb_detect_base_url() . 'install/');
+}
+
 require_once __DIR__ . '/bootstrap.php';
 
 use LumoraGuestbook\Services\EntryService;

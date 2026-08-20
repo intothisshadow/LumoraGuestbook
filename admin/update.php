@@ -157,7 +157,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
     <div class="lgba-alert lgba-alert-warning">
         An update session for v<?php echo h((string) $lock['version']); ?> is already in progress
         (last completed stage: <?php echo h((string) ($lock['last_stage'] ?? 'none')); ?>).
-        If this looks stuck, use the Abort<?php echo isset($lock['failed_stage']) && UpdaterService::isDestructiveStage((string) $lock['failed_stage']) ? '/Roll Back' : ''; ?> controls below.
+        Use Resume to continue it from where it left off, or Abort<?php echo isset($lock['failed_stage']) && UpdaterService::isDestructiveStage((string) $lock['failed_stage']) ? '/Roll Back' : ''; ?> if it looks unrecoverable.
     </div>
 <?php endif; ?>
 
@@ -248,6 +248,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
     <div id="lgba-update-log" class="lgba-update-log"></div>
     <div id="lgba-update-result" class="lgba-alert" hidden></div>
     <div id="lgba-update-recovery" class="lgba-update-recovery-inline" <?php echo $lock === null ? 'hidden' : ''; ?>>
+        <button type="button" id="lgba-resume-btn">Resume</button>
         <button type="button" id="lgba-abort-btn">Abort</button>
         <button type="button" id="lgba-rollback-btn" <?php echo $lockIsDestructiveFailure ? '' : 'hidden'; ?>>Roll Back (config + database only)</button>
     </div>
@@ -285,6 +286,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
 
 <h2>System Status</h2>
 <p class="lgba-hint">A standing check of what an update needs — worth glancing at any time, not just right before clicking Update Now.</p>
+<div class="lgba-table-scroll">
 <table class="lgba-table lgba-status-table">
     <tbody>
     <?php foreach ($systemStatus as $check): ?>
@@ -296,11 +298,13 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
     <?php endforeach; ?>
     </tbody>
 </table>
+</div>
 
 <h2>Update History</h2>
 <?php if ($history === []): ?>
     <p>No updates have been performed yet.</p>
 <?php else: ?>
+    <div class="lgba-table-scroll">
     <table class="lgba-table">
         <thead><tr><th>Version</th><th>Result</th><th>Message</th><th>When</th></tr></thead>
         <tbody>
@@ -314,6 +318,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
 <h2>Full Backups</h2>
@@ -333,6 +338,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
 <?php if ($backups === []): ?>
     <p>No backups yet.</p>
 <?php else: ?>
+    <div class="lgba-table-scroll">
     <table class="lgba-table">
         <thead><tr><th>File</th><th>Size</th><th>Created</th><th></th></tr></thead>
         <tbody>
@@ -353,8 +359,14 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
+<script>
+    window.LGBA_UPDATE_LOCK = <?php echo $lock !== null
+        ? json_encode(['last_stage' => $lock['last_stage'] ?? null, 'failed_stage' => $lock['failed_stage'] ?? null], JSON_THROW_ON_ERROR)
+        : 'null'; ?>;
+</script>
 <script src="assets/update.js"></script>
 
 <?php admin_footer(); ?>

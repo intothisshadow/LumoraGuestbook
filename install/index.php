@@ -66,7 +66,12 @@ $formValues = [
     'db_pass' => '',
     'site_title' => 'My Guestbook',
     'website_title' => 'My Website',
-    'website_url' => '',
+    // Pre-filled from the request that loaded this page — the common case
+    // is a guestbook installed under the same domain as the site it
+    // belongs to. Just a starting value: a POST below overwrites it like
+    // every other field, so it stays fully editable for a guestbook
+    // hosted on a different domain than the site it's attached to.
+    'website_url' => lgb_detect_base_url(),
     'admin_username' => '',
     'admin_email' => '',
 ];
@@ -221,25 +226,53 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
 }
 
 /**
- * Deletes every file the installer wizard itself introduced. Called only
- * from the "Finish" button on the success page (a second request), never
- * automatically on install — deleting mid-request the file that's still
- * executing is avoidable complexity for no real benefit when a confirm
- * click is one extra step.
+ * Deletes every file the installer wizard itself introduced, then the now
+ * -empty install/ directory itself. Called only from the "Finish" button
+ * on the success page (a second request), never automatically on install —
+ * deleting mid-request the file that's still executing is avoidable
+ * complexity for no real benefit when a confirm click is one extra step.
+ *
+ * Removing __DIR__ itself (not just its contents) matters: leaving the
+ * directory behind, even empty, keeps `is_dir(LGB_INSTALL_DIR)` true, so
+ * admin_installer_warning() keeps showing forever and its "Go to the
+ * installer" link points at a now-permanently-403 empty directory (root
+ * .htaccess sets `Options -Indexes`, and an index-less directory with
+ * indexing off is a 403 in Apache, not a 404) with no page left inside it
+ * to fix that from.
  */
 function deleteInstallerDirectory(): void
 {
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator(__DIR__, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST
-    );
+    // rmdir()/unlink() emit an E_WARNING (not an exception) on failure —
+    // this runs right before a redirect, so letting that print directly
+    // would pollute the response body and risk a "headers already sent"
+    // failure on the header() call that follows. A temporary handler logs
+    // it instead, without the `@` suppression CLAUDE.md rules out.
+    set_error_handler(static function (int $severity, string $message): bool {
+        error_log('Lumora Guestbook installer: ' . $message);
 
-    foreach ($iterator as $item) {
-        if ($item->isDir()) {
-            @rmdir($item->getPathname());
-        } else {
-            @unlink($item->getPathname());
+        return true;
+    });
+
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(__DIR__, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+
+        foreach ($iterator as $item) {
+            $path = $item->getPathname();
+            $deleted = $item->isDir() ? rmdir($path) : unlink($path);
+
+            if (!$deleted) {
+                error_log("Lumora Guestbook installer: could not delete $path while removing install/ — remove it manually.");
+            }
         }
+
+        if (!rmdir(__DIR__)) {
+            error_log('Lumora Guestbook installer: could not remove the install/ directory itself — remove it manually.');
+        }
+    } finally {
+        restore_error_handler();
     }
 }
 
@@ -292,7 +325,7 @@ function installerFormPage(array $values, array $errors): void
         <h2>Guestbook</h2>
         <label>Guestbook title <input type="text" name="site_title" value="<?php echo h($values['site_title']); ?>" required></label>
         <label>Website title <input type="text" name="website_title" value="<?php echo h($values['website_title']); ?>"></label>
-        <label>Website URL <input type="url" name="website_url" value="<?php echo h($values['website_url']); ?>" placeholder="https://"></label>
+        <label>Website URL <input type="url" name="website_url" value="<?php echo h($values['website_url']); ?>" placeholder="https://"> <span class="lgb-install-hint">Auto-detected from this domain — edit if your guestbook lives elsewhere than the site it belongs to.</span></label>
 
         <h2>Admin Account</h2>
         <label>Username <input type="text" name="admin_username" value="<?php echo h($values['admin_username']); ?>" required></label>

@@ -25,6 +25,12 @@ final class AuthService
 {
     private const SESSION_KEY = 'lgb_admin';
 
+    /** Cookie name for the persistent "remember me" login token. */
+    public const REMEMBER_COOKIE = 'lgb_remember';
+
+    /** How long a "remember me" token, and its cookie, stays valid. */
+    private const REMEMBER_TOKEN_TTL_DAYS = 30;
+
     /** Password reset links are valid for this long after being requested. */
     private const RESET_TOKEN_TTL_MINUTES = 60;
 
@@ -72,10 +78,187 @@ final class AuthService
         return true;
     }
 
+    /**
+     * Ends the current device's session and, if a "remember me" cookie is
+     * present, revokes just that one token — other devices the admin is
+     * remembered on stay logged in. Changing your password instead calls
+     * clearRememberTokens() to end every remembered device at once; see
+     * that method's docblock for why this isn't the same operation.
+     */
     public static function logout(): void
     {
+        $cookie = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if ($cookie !== '') {
+            $selector = explode(':', $cookie, 2)[0];
+            GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE selector = :selector', ['selector' => $selector]);
+            self::clearRememberCookie();
+        }
+
         unset($_SESSION[self::SESSION_KEY]);
         session_regenerate_id(true);
+    }
+
+    /**
+     * Creates a new persistent "remember me" token for $adminId and
+     * returns the raw selector/validator pair — the only place the raw
+     * validator ever exists outside the browser cookie (only its SHA-256
+     * hash is stored). The caller is responsible for actually setting the
+     * cookie (see admin/index.php and setRememberCookie()); this method
+     * only touches the database.
+     *
+     * @return array{selector: string, validator: string}
+     */
+    public static function createRememberToken(int $adminId): array
+    {
+        $selector = bin2hex(random_bytes(16));
+        $validator = bin2hex(random_bytes(32));
+
+        GuestbookDB::query(
+            'INSERT INTO lgb_remember_tokens (admin_id, selector, hashed_validator, expires_at, created_at) VALUES (:admin_id, :selector, :hash, :expires, :created)',
+            [
+                'admin_id' => $adminId,
+                'selector' => $selector,
+                'hash' => hash('sha256', $validator),
+                'expires' => gmdate('Y-m-d H:i:s', time() + self::REMEMBER_TOKEN_TTL_DAYS * 86400),
+                'created' => gmdate('Y-m-d H:i:s'),
+            ]
+        );
+
+        return ['selector' => $selector, 'validator' => $validator];
+    }
+
+    /**
+     * Validates a selector/validator pair against lgb_remember_tokens and,
+     * on success, rebuilds the admin session — session_regenerate_id(),
+     * same as attemptLogin(). The consumed token is always deleted first
+     * (single-use), then a fresh one is issued and its cookie set,
+     * limiting how long any one cookie value stays useful even if it's
+     * later stolen unnoticed. A selector that matches but a validator
+     * that doesn't is treated as evidence of theft: every token for that
+     * admin is revoked immediately, not just the one that failed.
+     */
+    public static function attemptRememberLogin(string $selector, string $validator): bool
+    {
+        $token = GuestbookDB::query(
+            'SELECT * FROM lgb_remember_tokens WHERE selector = :selector LIMIT 1',
+            ['selector' => $selector]
+        )->fetch();
+
+        if ($token === false) {
+            return false;
+        }
+
+        if (!hash_equals($token['hashed_validator'], hash('sha256', $validator))) {
+            self::clearRememberTokens((int) $token['admin_id']);
+
+            return false;
+        }
+
+        GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE id = :id', ['id' => $token['id']]);
+
+        if (strtotime($token['expires_at']) < time()) {
+            return false;
+        }
+
+        $admin = GuestbookDB::query(
+            'SELECT id, username, role FROM lgb_admins WHERE id = :id LIMIT 1',
+            ['id' => $token['admin_id']]
+        )->fetch();
+
+        if ($admin === false) {
+            return false;
+        }
+
+        session_regenerate_id(true);
+
+        $_SESSION[self::SESSION_KEY] = [
+            'id' => (int) $admin['id'],
+            'username' => $admin['username'],
+            'role' => $admin['role'],
+        ];
+
+        GuestbookDB::query(
+            'UPDATE lgb_admins SET last_login_at = :now WHERE id = :id',
+            ['now' => gmdate('Y-m-d H:i:s'), 'id' => $admin['id']]
+        );
+
+        $fresh = self::createRememberToken((int) $admin['id']);
+        self::setRememberCookie($fresh['selector'], $fresh['validator']);
+
+        return true;
+    }
+
+    /**
+     * Bootstrap-time entry point, called once per request before any
+     * page-level require-login check runs. Reads the remember-me cookie
+     * (if any), validates its shape before ever touching the database,
+     * and hands a well-formed pair to attemptRememberLogin(). Clears a
+     * malformed or rejected cookie either way, so a bad value doesn't
+     * keep getting retried on every subsequent request.
+     */
+    public static function checkRememberCookie(): void
+    {
+        $cookie = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if ($cookie === '') {
+            return;
+        }
+
+        $parts = explode(':', $cookie, 2);
+        if (count($parts) !== 2 || !preg_match('/^[0-9a-f]{32}$/', $parts[0]) || !preg_match('/^[0-9a-f]{64}$/', $parts[1])) {
+            self::clearRememberCookie();
+
+            return;
+        }
+
+        [$selector, $validator] = $parts;
+
+        if (!self::attemptRememberLogin($selector, $validator)) {
+            self::clearRememberCookie();
+        }
+    }
+
+    /**
+     * Sets the actual "remember me" cookie for a selector/validator pair
+     * returned by createRememberToken() — kept separate from that method
+     * so a caller with no request/response context (nothing in
+     * AuthService itself needs this outside attemptRememberLogin()'s own
+     * rotation) isn't forced to touch cookies.
+     */
+    public static function setRememberCookie(string $selector, string $validator): void
+    {
+        setcookie(self::REMEMBER_COOKIE, $selector . ':' . $validator, [
+            'expires' => time() + self::REMEMBER_TOKEN_TTL_DAYS * 86400,
+            'path' => '/',
+            'secure' => lgb_is_https(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    public static function clearRememberCookie(): void
+    {
+        if (isset($_COOKIE[self::REMEMBER_COOKIE])) {
+            setcookie(self::REMEMBER_COOKIE, '', [
+                'expires' => time() - 3600,
+                'path' => '/',
+                'secure' => lgb_is_https(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+    }
+
+    /**
+     * Revokes every "remember me" token for $adminId — called when a
+     * password changes (every remembered device should be signed out,
+     * not just whichever one is currently making the request) and
+     * internally by attemptRememberLogin() when a validator mismatch
+     * signals possible token theft. Deliberately broader than logout(),
+     * which only ever removes the current device's single token.
+     */
+    public static function clearRememberTokens(int $adminId): void
+    {
+        GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE admin_id = :admin_id', ['admin_id' => $adminId]);
     }
 
     public static function isLoggedIn(): bool
@@ -150,7 +333,9 @@ final class AuthService
     /**
      * Changes an already-authenticated admin's own password. The caller is
      * responsible for verifying the current password first — this method
-     * only performs the write.
+     * only performs the write. Also revokes every "remember me" token for
+     * this admin: a changed password should end every remembered device
+     * at once, not leave old ones still able to sign back in silently.
      */
     public static function updatePassword(int $adminId, string $newPassword): void
     {
@@ -158,6 +343,8 @@ final class AuthService
             'UPDATE lgb_admins SET password_hash = :hash WHERE id = :id',
             ['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $adminId]
         );
+
+        self::clearRememberTokens($adminId);
     }
 
     public static function verifyPassword(int $adminId, string $password): bool
@@ -270,6 +457,11 @@ final class AuthService
             'UPDATE lgb_admins SET password_hash = :hash, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = :id',
             ['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $admin['id']]
         );
+
+        // Same reasoning as updatePassword(): a reset should end every
+        // remembered device, not just leave old "remember me" tokens
+        // (issued under the now-replaced password) still valid.
+        self::clearRememberTokens((int) $admin['id']);
 
         return true;
     }
