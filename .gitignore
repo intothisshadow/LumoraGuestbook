@@ -1,0 +1,10 @@
+config/config.php
+storage/sessions/*
+!storage/sessions/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+storage/updates/*
+!storage/updates/.gitkeep
+!storage/updates/.htaccess
+install/.installed
+.DS_Store

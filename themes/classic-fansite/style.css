@@ -1,0 +1,541 @@
+/*
+ * Theme Name: Classic Fansite
+ * Author: Ariane
+ */
+
+/* ============================================================
+   Lumora Guestbook — Classic Fansite Theme
+   style.css
+
+   Shares design language with Lumora Gallery's and Lumora
+   Press's own "classic-fansite" themes: a deep-purple banner
+   and chrome around a light content panel, fixed-width, in the
+   style of 2000s–2010s fandom sites. Every "lum-" prefixed
+   class below is rendered by include/services/ThemeRenderer.php
+   (shared with the default theme) — only the colours, shell
+   layout (--fs-* tokens), and typography differ here.
+   ============================================================ */
+
+/* ── Customisation variables ──────────────────────────────── */
+:root {
+  color-scheme: light dark;
+
+  /* Shell chrome — banner/nav/footer wrap the content panel */
+  --fs-accent:        #4a1f6e;
+  --fs-accent-light:  #6d3a9e;
+  --fs-page-bg:        #1a1a2a;
+  --fs-nav-bg:         #2a1040;
+  --fs-nav-fg:         rgba(255,255,255,.80);
+  --fs-nav-fg-hover:   #ffffff;
+  --fs-banner-height:  180px;
+  --fs-banner-bg:      linear-gradient(135deg, #2a1040 0%, #4a1f6e 50%, #2a1040 100%);
+  --fs-banner-title-color: #ffffff;
+  --fs-banner-title-size:  2.1rem;
+  --fs-footer-bg:      #2a1040;
+  --fs-footer-fg:      rgba(255,255,255,.65);
+  --fs-max-width:      980px;
+  --fs-radius:         3px;
+  --fs-font-family:    system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Guestbook component tokens — same names/roles as the default theme, */
+  /* recoloured to the fansite palette. Only one theme's style.css loads */
+  /* per request, so redefining these here does not affect other themes. */
+  --lum-accent:       var(--fs-accent);
+  --lum-accent-dark:  var(--fs-accent-light);
+  --lum-accent-ink:       var(--fs-accent);
+  --lum-accent-ink-hover: var(--fs-accent-light);
+  --lum-card-radius:  var(--fs-radius);
+  --lum-gap:          .75rem;
+
+  --lum-bg:             #f0eef5;
+  --lum-surface:        #ffffff;
+  --lum-border:         #d4c8e8;
+  --lum-text:           #222222;
+  --lum-muted:          #6c757d;
+  --lum-head-text:      #333333;
+  --lum-footer-bg:      var(--fs-footer-bg);
+  --lum-footer-border:  var(--fs-accent);
+
+  --lum-notice-bg:      #ede8f5;
+  --lum-notice-text:    #3a1a5e;
+  --lum-error-bg:       #f8e6e6;
+  --lum-error-text:     #7a1f1f;
+  --lum-private-bg:     #f7f5fc;
+  --lum-private-text:   #6c757d;
+  --lum-reply-bg:       #f5f0e8;
+  --lum-pending-badge:  #e0a800;
+
+  --lum-focus-ring: var(--fs-accent);
+}
+
+/* ── Dark mode overrides ──────────────────────────────────── */
+/* The outer shell (--fs-page-bg, banner, nav, footer) is already dark, */
+/* so only the inner content-panel tokens change here. */
+html[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --fs-page-bg: #12121a;
+
+  --lum-bg:             #1e1e2e;
+  --lum-surface:        #252535;
+  --lum-border:         #3e3a58;
+  --lum-text:           #dde0f0;
+  --lum-muted:          #8890ab;
+  --lum-head-text:      #b8bcd8;
+
+  --lum-notice-bg:      #241a38;
+  --lum-notice-text:    #d8b8f5;
+  --lum-error-bg:       #3a1f1f;
+  --lum-error-text:     #f5b5b5;
+  --lum-private-bg:     #222230;
+  --lum-private-text:   #9aa0b4;
+  --lum-reply-bg:       #222018;
+
+  /* --fs-accent (#4a1f6e) is a deep, near-black purple — too low-contrast */
+  /* as text/link/border colour against dark surfaces, even though it     */
+  /* works fine as a filled background (buttons, pagination, banner).     */
+  /* These lighter lavender tints keep every text/link/border use of the  */
+  /* accent at 5.8:1+ against both --lum-bg and --lum-surface. */
+  --lum-accent-ink:       #b98ee8;
+  --lum-accent-ink-hover: #d4b8f0;
+  --lum-focus-ring:       #b98ee8;
+}
+
+html.lum-theme-transition,
+html.lum-theme-transition *,
+html.lum-theme-transition *::before,
+html.lum-theme-transition *::after {
+  transition: background-color .25s ease, color .25s ease,
+              border-color .25s ease !important;
+}
+
+/* ── Reset ────────────────────────────────────────────────── */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+/* ============================================================
+   Accessibility — keyboard focus visibility
+   ============================================================ */
+.fs-body a:focus-visible,
+.fs-body button:focus-visible,
+.fs-body input:focus-visible,
+.fs-body textarea:focus-visible,
+.fs-body select:focus-visible {
+  outline: 3px solid var(--lum-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The nav and footer sit on a dark background in both colour modes, so */
+/* their focus ring stays a fixed light colour rather than the adaptive */
+/* --lum-focus-ring (which would be too dark against --fs-nav-bg in     */
+/* light mode). */
+.fs-nav button:focus-visible,
+.fs-banner a:focus-visible,
+.fs-footer a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Shell layout
+   ============================================================ */
+.fs-body {
+  background: var(--fs-page-bg);
+  min-height: 100vh;
+  font-family: var(--fs-font-family);
+  color: var(--lum-text);
+  margin: 0;
+  padding: 0;
+}
+
+/* Centered fixed-width panel — classic fansite layout */
+.fs-page {
+  max-width: var(--fs-max-width);
+  margin: 0 auto;
+  background: var(--lum-bg);
+  box-shadow: 0 0 60px rgba(0,0,0,.55);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ── Banner ───────────────────────────────────────────────── */
+.fs-banner {
+  position: relative;
+  min-height: var(--fs-banner-height);
+  background: var(--fs-banner-bg);
+  display: flex;
+  align-items: flex-end;
+}
+
+.fs-banner-text {
+  padding: 1.25rem 1.5rem;
+}
+
+.fs-banner-title {
+  margin: 0;
+  font-size: var(--fs-banner-title-size);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.fs-banner-title a {
+  color: var(--fs-banner-title-color);
+  text-decoration: none;
+  text-shadow: 0 2px 10px rgba(0,0,0,.65);
+}
+
+/* ── Bar (colour-mode toggle) ─────────────────────────────── */
+.fs-nav {
+  background: var(--fs-nav-bg);
+  border-bottom: 3px solid var(--fs-accent);
+}
+
+.fs-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: .4rem .75rem;
+}
+
+.fs-nav-admin {
+  display: flex;
+  align-items: center;
+}
+
+/* ── Footer ───────────────────────────────────────────────── */
+.fs-footer {
+  background: var(--fs-footer-bg);
+  color: var(--fs-footer-fg);
+  text-align: center;
+  padding: .8rem 1rem;
+  font-size: .85rem;
+  border-top: 3px solid var(--fs-accent);
+}
+
+.lum-powered-by {
+  margin: 0;
+}
+
+.lum-powered-by a {
+  color: rgba(255,255,255,.85);
+}
+
+.lum-powered-by a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* ============================================================
+   Colour mode toggle (rendered inside .fs-nav-admin)
+   ============================================================ */
+.lum-color-mode-toggle {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.35);
+  color: var(--fs-nav-fg);
+  border-radius: 999px;
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: .95rem;
+  cursor: pointer;
+}
+
+.lum-color-mode-toggle:hover {
+  background: rgba(255,255,255,.12);
+  color: var(--fs-nav-fg-hover);
+}
+
+/* ============================================================
+   Notices & alerts
+   ============================================================ */
+.lum-notice {
+  background: var(--lum-notice-bg);
+  color: var(--lum-notice-text);
+  border-radius: var(--lum-card-radius);
+  padding: .75rem 1rem;
+  margin-bottom: var(--lum-gap);
+}
+
+.lum-alert {
+  border-radius: var(--lum-card-radius);
+  padding: .75rem 1rem;
+  margin-bottom: var(--lum-gap);
+}
+
+.lum-alert-error {
+  background: var(--lum-error-bg);
+  color: var(--lum-error-text);
+}
+
+.lum-alert ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+/* ============================================================
+   Sign form
+   ============================================================ */
+.lum-sign-form {
+  background: var(--lum-surface);
+  border: 1px solid var(--lum-border);
+  border-top: 3px solid var(--fs-accent);
+  border-radius: var(--lum-card-radius);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.lum-form-row {
+  margin-bottom: 1rem;
+}
+
+.lum-form-row label {
+  display: block;
+  font-weight: 600;
+  color: var(--lum-head-text);
+  margin-bottom: .3rem;
+}
+
+.lum-optional {
+  font-weight: 400;
+  color: var(--lum-muted);
+  font-size: .85rem;
+}
+
+.lum-form-row input[type="text"],
+.lum-form-row input[type="email"],
+.lum-form-row input[type="url"],
+.lum-form-row textarea {
+  width: 100%;
+  padding: .55rem .7rem;
+  border-radius: var(--fs-radius);
+  border: 1px solid var(--lum-border);
+  background: var(--lum-bg);
+  color: var(--lum-text);
+  font: inherit;
+}
+
+.lum-form-row input[type="text"]:focus,
+.lum-form-row input[type="email"]:focus,
+.lum-form-row input[type="url"]:focus,
+.lum-form-row textarea:focus {
+  outline: none;
+  border-color: var(--lum-accent-ink);
+  box-shadow: 0 0 0 .2rem rgba(74,31,110,.18);
+}
+
+.lum-form-row textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.lum-form-row-checkbox label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 400;
+}
+
+.lum-form-actions {
+  margin-top: 1.25rem;
+}
+
+/* Honeypot: visually and layout-hidden from sighted visitors, but left
+   reachable in the tab order and DOM for assistive tech, so this remains
+   a bot trap rather than an accessibility trap. */
+.lum-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.lum-button {
+  display: inline-block;
+  padding: .55rem 1.4rem;
+  border-radius: var(--fs-radius);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  font-size: .85rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lum-button-primary {
+  background: var(--fs-accent);
+  color: #fff;
+}
+
+.lum-button-primary:hover {
+  background: var(--fs-accent-light);
+}
+
+/* ============================================================
+   Entries
+   ============================================================ */
+.lum-no-entries {
+  color: var(--lum-muted);
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.lum-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-gap);
+}
+
+.lum-entry {
+  background: var(--lum-surface);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-card-radius);
+  padding: 1rem 1.25rem;
+  transition: box-shadow .2s;
+}
+
+.lum-entry:hover {
+  box-shadow: 0 3px 14px rgba(0,0,0,.12);
+}
+
+.lum-entry-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1rem;
+  margin-bottom: .5rem;
+}
+
+.lum-entry-name {
+  font-weight: 700;
+  color: var(--lum-head-text);
+}
+
+.lum-entry-website,
+.lum-entry-email {
+  color: var(--lum-accent-ink);
+  font-size: .9rem;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.lum-entry-website:hover,
+.lum-entry-email:hover {
+  color: var(--lum-accent-ink-hover);
+  text-decoration: underline;
+}
+
+.lum-entry-date {
+  margin-left: auto;
+  color: var(--lum-muted);
+  font-size: .85rem;
+  font-style: italic;
+}
+
+.lum-entry-message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* ── Private-entry placeholder ────────────────────────────── */
+.lum-entry-private {
+  background: var(--lum-private-bg);
+}
+
+.lum-entry-private-notice {
+  margin: 0;
+  color: var(--lum-private-text);
+  font-style: italic;
+}
+
+/* ── Admin reply display ──────────────────────────────────── */
+.lum-entry-reply {
+  margin-top: .75rem;
+  padding: .6rem .8rem;
+  background: var(--lum-reply-bg);
+  border-left: 3px solid var(--fs-accent);
+  border-radius: 0 var(--fs-radius) var(--fs-radius) 0;
+  font-size: .95rem;
+}
+
+.lum-entry-reply-label {
+  font-weight: 700;
+  margin-right: .3rem;
+  color: var(--lum-head-text);
+}
+
+/* ============================================================
+   Pagination
+   ============================================================ */
+.lum-pagination {
+  margin-top: 1.5rem;
+}
+
+.lum-pagination ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lum-pagination a,
+.lum-pagination .lum-page-current {
+  display: inline-block;
+  min-width: 2.25rem;
+  text-align: center;
+  padding: .35rem .5rem;
+  border-radius: var(--fs-radius);
+  border: 1px solid var(--lum-border);
+  color: var(--lum-text);
+  text-decoration: none;
+}
+
+.lum-pagination a:hover {
+  border-color: var(--fs-accent);
+  color: var(--lum-accent-ink);
+}
+
+.lum-pagination .lum-page-current {
+  background: var(--fs-accent);
+  border-color: var(--fs-accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 576px) {
+  :root {
+    --fs-banner-height: 130px;
+    --fs-banner-title-size: 1.5rem;
+  }
+
+  .lum-entry-date {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .lum-sign-form,
+  .lum-entry {
+    padding: 1rem;
+  }
+}
+
+/* ============================================================
+   Print styles
+   ============================================================ */
+@media print {
+  .fs-nav, .fs-footer, .fs-banner, .lum-pagination {
+    display: none !important;
+  }
+  .fs-page { box-shadow: none; max-width: 100%; }
+}

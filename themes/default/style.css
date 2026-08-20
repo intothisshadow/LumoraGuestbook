@@ -1,0 +1,417 @@
+/*
+ * Theme Name: Default
+ * Author: Ariane
+ */
+
+/* ============================================================
+   Lumora Guestbook — Default Theme
+   style.css
+   ============================================================ */
+
+/* ── Variables ────────────────────────────────────────────── */
+:root {
+  color-scheme: light dark;
+
+  --lum-accent:       #0d6efd;
+  --lum-accent-dark:  #0b5ed7;
+  --lum-accent-ink:       var(--lum-accent);
+  --lum-accent-ink-hover: var(--lum-accent-dark);
+  --lum-nav-bg:       #1a1a2e;
+  --lum-nav-fg:       rgba(255,255,255,.85);
+  --lum-nav-brand:    #ffffff;
+  --lum-card-radius:  .5rem;
+  --lum-gap:          .75rem;
+
+  /* Colour-mode-adaptable design tokens (light defaults) */
+  --lum-bg:             #f4f6f8;
+  --lum-surface:        #ffffff;
+  --lum-border:         #e0e4e8;
+  --lum-text:           #212529;
+  --lum-muted:          #6c757d;
+  --lum-head-text:      #343a40;
+  --lum-footer-bg:      #f8f9fa;
+  --lum-footer-border:  #e0e4e8;
+
+  --lum-notice-bg:      #e8f0fe;
+  --lum-notice-text:    #0b3d91;
+  --lum-error-bg:       #fdecea;
+  --lum-error-text:     #7a1f1f;
+  --lum-private-bg:     #f8f9fa;
+  --lum-private-text:   #6c757d;
+  --lum-reply-bg:       #fff8e1;
+  --lum-pending-badge:  #e0a800;
+
+  --lum-focus-ring: #0d6efd;
+}
+
+/* ── Dark mode overrides ──────────────────────────────────── */
+html[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  --lum-bg:             #161820;
+  --lum-surface:        #21232f;
+  --lum-border:         #3a3d50;
+  --lum-text:           #dde0f0;
+  --lum-muted:          #8890ab;
+  --lum-head-text:      #c0c4dc;
+  --lum-footer-bg:      #1a1c26;
+  --lum-footer-border:  #2e3044;
+
+  --lum-notice-bg:      #1c2545;
+  --lum-notice-text:    #a9c4ff;
+  --lum-error-bg:       #3a1f1f;
+  --lum-error-text:     #f5b5b5;
+  --lum-private-bg:     #252838;
+  --lum-private-text:   #9aa0b4;
+  --lum-reply-bg:       #2a2510;
+
+  --lum-accent-ink:       #6ea8fe;
+  --lum-accent-ink-hover: #9ec5fe;
+  --lum-focus-ring:       #6ea8fe;
+}
+
+html.lum-theme-transition,
+html.lum-theme-transition *,
+html.lum-theme-transition *::before,
+html.lum-theme-transition *::after {
+  transition: background-color .25s ease, color .25s ease,
+              border-color .25s ease !important;
+}
+
+/* ============================================================
+   Accessibility — keyboard focus visibility
+   ============================================================ */
+.lum-body a:focus-visible,
+.lum-body button:focus-visible,
+.lum-body input:focus-visible,
+.lum-body textarea:focus-visible,
+.lum-body select:focus-visible {
+  outline: 3px solid var(--lum-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+.lum-body {
+  background: var(--lum-bg);
+  color: var(--lum-text);
+}
+
+/* ── Header ───────────────────────────────────────────────── */
+.lum-header {
+  background: var(--lum-nav-bg);
+  color: var(--lum-nav-fg);
+}
+
+.lum-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .9rem 1rem;
+}
+
+.lum-site-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.lum-site-title a {
+  color: var(--lum-nav-brand);
+  text-decoration: none;
+}
+
+/* ── Colour mode toggle ───────────────────────────────────── */
+.lum-color-mode-toggle {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.35);
+  color: var(--lum-nav-fg);
+  border-radius: 999px;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.lum-color-mode-toggle:hover {
+  background: rgba(255,255,255,.12);
+}
+
+/* ── Footer ───────────────────────────────────────────────── */
+.lum-footer {
+  background: var(--lum-footer-bg);
+  border-top: 1px solid var(--lum-footer-border);
+  color: var(--lum-muted);
+  font-size: .85rem;
+}
+
+.lum-powered-by {
+  margin: 0;
+}
+
+.lum-powered-by a {
+  color: var(--lum-accent-ink);
+}
+
+/* ============================================================
+   Notices & alerts
+   ============================================================ */
+.lum-notice {
+  background: var(--lum-notice-bg);
+  color: var(--lum-notice-text);
+  border-radius: var(--lum-card-radius);
+  padding: .75rem 1rem;
+  margin-bottom: var(--lum-gap);
+}
+
+.lum-alert {
+  border-radius: var(--lum-card-radius);
+  padding: .75rem 1rem;
+  margin-bottom: var(--lum-gap);
+}
+
+.lum-alert-error {
+  background: var(--lum-error-bg);
+  color: var(--lum-error-text);
+}
+
+.lum-alert ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+/* ============================================================
+   Sign form
+   ============================================================ */
+.lum-sign-form {
+  background: var(--lum-surface);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-card-radius);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.lum-form-row {
+  margin-bottom: 1rem;
+}
+
+.lum-form-row label {
+  display: block;
+  font-weight: 600;
+  color: var(--lum-head-text);
+  margin-bottom: .3rem;
+}
+
+.lum-optional {
+  font-weight: 400;
+  color: var(--lum-muted);
+  font-size: .85rem;
+}
+
+.lum-form-row input[type="text"],
+.lum-form-row input[type="email"],
+.lum-form-row input[type="url"],
+.lum-form-row textarea {
+  width: 100%;
+  padding: .55rem .7rem;
+  border-radius: .35rem;
+  border: 1px solid var(--lum-border);
+  background: var(--lum-bg);
+  color: var(--lum-text);
+  font: inherit;
+}
+
+.lum-form-row textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.lum-form-row-checkbox label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 400;
+}
+
+.lum-form-actions {
+  margin-top: 1.25rem;
+}
+
+/* Honeypot: visually and layout-hidden from sighted visitors, but left
+   reachable in the tab order and DOM for assistive tech, so this remains
+   a bot trap rather than an accessibility trap. */
+.lum-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.lum-button {
+  display: inline-block;
+  padding: .55rem 1.4rem;
+  border-radius: .4rem;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lum-button-primary {
+  background: var(--lum-accent);
+  color: #fff;
+}
+
+.lum-button-primary:hover {
+  background: var(--lum-accent-dark);
+}
+
+/* ============================================================
+   Entries
+   ============================================================ */
+.lum-no-entries {
+  color: var(--lum-muted);
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.lum-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lum-gap);
+}
+
+.lum-entry {
+  background: var(--lum-surface);
+  border: 1px solid var(--lum-border);
+  border-radius: var(--lum-card-radius);
+  padding: 1rem 1.25rem;
+}
+
+.lum-entry-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1rem;
+  margin-bottom: .5rem;
+}
+
+.lum-entry-name {
+  font-weight: 700;
+  color: var(--lum-head-text);
+}
+
+.lum-entry-website,
+.lum-entry-email {
+  color: var(--lum-accent-ink);
+  font-size: .9rem;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.lum-entry-website:hover,
+.lum-entry-email:hover {
+  color: var(--lum-accent-ink-hover);
+}
+
+.lum-entry-date {
+  margin-left: auto;
+  color: var(--lum-muted);
+  font-size: .85rem;
+  font-style: italic;
+}
+
+.lum-entry-message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* ── Private-entry placeholder ────────────────────────────── */
+.lum-entry-private {
+  background: var(--lum-private-bg);
+}
+
+.lum-entry-private-notice {
+  margin: 0;
+  color: var(--lum-private-text);
+  font-style: italic;
+}
+
+/* ── Admin reply display ──────────────────────────────────── */
+.lum-entry-reply {
+  margin-top: .75rem;
+  padding: .6rem .8rem;
+  background: var(--lum-reply-bg);
+  border-radius: .4rem;
+  font-size: .95rem;
+}
+
+.lum-entry-reply-label {
+  font-weight: 700;
+  margin-right: .3rem;
+}
+
+/* ============================================================
+   Pagination
+   ============================================================ */
+.lum-pagination {
+  margin-top: 1.5rem;
+}
+
+.lum-pagination ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lum-pagination a,
+.lum-pagination .lum-page-current {
+  display: inline-block;
+  min-width: 2.25rem;
+  text-align: center;
+  padding: .35rem .5rem;
+  border-radius: .35rem;
+  border: 1px solid var(--lum-border);
+  color: var(--lum-text);
+  text-decoration: none;
+}
+
+.lum-pagination a:hover {
+  border-color: var(--lum-accent);
+  color: var(--lum-accent-ink);
+}
+
+.lum-pagination .lum-page-current {
+  background: var(--lum-accent);
+  border-color: var(--lum-accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 576px) {
+  .lum-header-inner {
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .lum-entry-date {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .lum-sign-form,
+  .lum-entry {
+    padding: 1rem;
+  }
+}

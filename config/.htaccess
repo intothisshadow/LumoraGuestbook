@@ -1,0 +1,9 @@
+# config.php holds database credentials and the app_key — never reachable
+# directly, regardless of Apache version.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>

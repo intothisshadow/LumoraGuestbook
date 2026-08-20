@@ -1,0 +1,9 @@
+# Service classes and free functions are loaded server-side only; nothing
+# under include/ is a valid HTTP entry point.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>

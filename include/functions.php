@@ -1,0 +1,264 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Stateless free-function utilities only — output escaping, redirects,
+ * CSRF token helpers, and path/URL builders. Anything with business logic
+ * or a database query belongs in include/services/ instead.
+ *
+ * @package LumoraGuestbook
+ * @subpackage Core
+ * @author Ariane
+ * @copyright Copyright (c) 2026 Ariane
+ * @license GPL-3.0-or-later <https://www.gnu.org/licenses/gpl-3.0>
+ * @link https://coding.unloved-heart.net/scripts/lumoraguestbook
+ * @source https://github.com/intothisshadow/LumoraGuestbook
+ * @since 0.1.0
+ */
+
+if (!function_exists('h')) {
+    /**
+     * Escapes a value for safe HTML output. Called at render time only —
+     * entries are always stored raw in the database.
+     */
+    function h(?string $value): string
+    {
+        return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+}
+
+if (!function_exists('lgb_redirect')) {
+    function lgb_redirect(string $url): never
+    {
+        header('Location: ' . $url);
+        exit;
+    }
+}
+
+if (!function_exists('lgb_csrf_token')) {
+    /**
+     * Returns the current session's CSRF token, generating one on first
+     * call. Requires an active session.
+     */
+    function lgb_csrf_token(): string
+    {
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
+        return $_SESSION['csrf_token'];
+    }
+}
+
+if (!function_exists('lgb_csrf_field')) {
+    function lgb_csrf_field(): string
+    {
+        return '<input type="hidden" name="csrf_token" value="' . h(lgb_csrf_token()) . '">';
+    }
+}
+
+if (!function_exists('lgb_csrf_verify')) {
+    /**
+     * hash_equals() guards against timing attacks on the token comparison —
+     * the same class of weakness the old gbook script had on its admin
+     * password check, just for a different value.
+     */
+    function lgb_csrf_verify(?string $submittedToken): bool
+    {
+        if (empty($_SESSION['csrf_token']) || $submittedToken === null || $submittedToken === '') {
+            return false;
+        }
+
+        return hash_equals($_SESSION['csrf_token'], $submittedToken);
+    }
+}
+
+if (!function_exists('lgb_client_ip')) {
+    /**
+     * Deliberately reads REMOTE_ADDR only. Trusting X-Forwarded-For without
+     * a configured trusted-proxy allowlist lets a visitor spoof their own
+     * ban/rate-limit identity — a future reverse-proxy setup should extend
+     * this, not shortcut it.
+     */
+    function lgb_client_ip(): string
+    {
+        return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+}
+
+if (!function_exists('lgb_ip_to_binary')) {
+    /**
+     * Packs an IPv4 or IPv6 address into the VARBINARY(16) form used by
+     * lgb_entries.ip_address and lgb_banned_ips.ip_address, so both
+     * families share one column and one comparison path.
+     */
+    function lgb_ip_to_binary(string $ip): ?string
+    {
+        // Validate before calling inet_pton() — it emits an E_WARNING on
+        // unparseable input, and this project never suppresses errors with
+        // the @ operator (see CLAUDE.md's Error Handling section).
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+
+        $packed = inet_pton($ip);
+
+        return $packed === false ? null : $packed;
+    }
+}
+
+if (!function_exists('lgb_ip_from_binary')) {
+    function lgb_ip_from_binary(?string $binary): ?string
+    {
+        if ($binary === null || $binary === '' || !in_array(strlen($binary), [4, 16], true)) {
+            return null;
+        }
+
+        $ip = inet_ntop($binary);
+
+        return $ip === false ? null : $ip;
+    }
+}
+
+if (!function_exists('lgb_asset_url')) {
+    function lgb_asset_url(string $themeSlug, string $relativePath): string
+    {
+        return lgb_base_url() . 'themes/' . rawurlencode($themeSlug) . '/' . ltrim($relativePath, '/');
+    }
+}
+
+if (!function_exists('lgb_base_url')) {
+    function lgb_base_url(): string
+    {
+        static $cached = null;
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $configured = \LumoraGuestbook\Services\GuestbookConfig::get('base_url', '');
+        $cached = $configured !== '' ? rtrim($configured, '/') . '/' : lgb_detect_base_url();
+
+        return $cached;
+    }
+}
+
+if (!function_exists('lgb_is_unsafe_zip_entry_name')) {
+    /**
+     * Rejects any ZIP entry name that could escape the intended extraction
+     * directory — parent-directory traversal, an absolute path, a
+     * backslash (Windows-style separator some archivers still emit), or an
+     * embedded null byte. Used both before extraction (skip/reject
+     * entries) and is paired with a post-extraction realpath() check in
+     * UpdaterService for defense in depth.
+     */
+    function lgb_is_unsafe_zip_entry_name(string $name): bool
+    {
+        if ($name === '' || str_contains($name, "\0")) {
+            return true;
+        }
+
+        if (str_starts_with($name, '/') || str_contains($name, '\\')) {
+            return true;
+        }
+
+        foreach (explode('/', $name) as $segment) {
+            if ($segment === '..') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+if (!function_exists('lgb_split_sql_statements')) {
+    /**
+     * Splits a multi-statement .sql file into individual statements for
+     * execution one at a time (PDO::exec() runs only one statement per
+     * call). Strips `--`-style line comments first, rather than naively
+     * exploding on every literal `;` in the raw file — a semicolon inside a
+     * comment (e.g. "...applies cleanly to existing installs; an admin...")
+     * would otherwise split a comment in half and corrupt the statement
+     * that follows it. Used by both install/index.php and
+     * UpdaterService::stageMigrate() so a migration file behaves
+     * identically on a fresh install and an upgrade.
+     *
+     * @return list<string>
+     */
+    function lgb_split_sql_statements(string $sql): array
+    {
+        $statements = [];
+        $current = '';
+
+        foreach (explode("\n", $sql) as $line) {
+            $stripped = trim(preg_replace('/--.*$/', '', $line) ?? '');
+
+            if ($stripped === '') {
+                continue;
+            }
+
+            $current .= ' ' . $stripped;
+
+            if (str_ends_with($stripped, ';')) {
+                $statement = trim($current);
+                if ($statement !== '' && $statement !== ';') {
+                    $statements[] = $statement;
+                }
+                $current = '';
+            }
+        }
+
+        return $statements;
+    }
+}
+
+if (!function_exists('lgb_log_error')) {
+    /**
+     * Appends one line to storage/logs/error.log — never a web-reachable
+     * path (see storage/.htaccess, which denies all direct requests under
+     * storage/ regardless of what's inside it). This is the only sink for
+     * anything that must never reach a visitor directly: uncaught
+     * exceptions/errors (see the handlers registered in bootstrap.php) and
+     * failed lgb_send_mail() calls, which otherwise fail with no PHP
+     * warning at all on a host with no MTA configured.
+     */
+    function lgb_log_error(string $message): void
+    {
+        if (!is_dir(LGB_LOGS_DIR)) {
+            mkdir(LGB_LOGS_DIR, 0755, true);
+        }
+
+        file_put_contents(
+            LGB_LOGS_DIR . '/error.log',
+            '[' . gmdate('Y-m-d H:i:s') . "] $message\n",
+            FILE_APPEND
+        );
+    }
+}
+
+if (!function_exists('lgb_send_mail')) {
+    /**
+     * Thin wrapper around mail() shared by the new-entry admin notification
+     * and the visitor reply notification. Validates the recipient address
+     * before use — a malformed value could otherwise reach the mail()
+     * headers unescaped.
+     */
+    function lgb_send_mail(string $to, string $subject, string $message): bool
+    {
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
+            return false;
+        }
+
+        $siteTitle = \LumoraGuestbook\Services\GuestbookConfig::get('site_title', 'Lumora Guestbook');
+        $headers = "MIME-Version: 1.0\r\n"
+            . "Content-Type: text/plain; charset=UTF-8\r\n"
+            . 'From: ' . mb_encode_mimeheader($siteTitle) . ' <no-reply@' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ">\r\n";
+
+        // mail() only emits a warning when the server has no configured
+        // MTA at all (e.g. local dev without sendmail/Postfix) — a real
+        // condition worth seeing in the PHP error log, not suppressing.
+        return mail($to, mb_encode_mimeheader($subject), $message, $headers);
+    }
+}

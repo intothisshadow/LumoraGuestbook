@@ -1,0 +1,14 @@
+# This directory has multiple legitimate PHP entry points (index.php,
+# admin/*.php, install/index.php), so this file does NOT blanket-deny PHP
+# by filename — an earlier version of this file tried an allowlist-by-
+# basename approach and it silently broke admin/entries.php and
+# admin/settings.php (only "index.php" was allowed through). Sensitive
+# directories are locked down individually instead — see the .htaccess
+# files inside config/, include/, and storage/, which deny all direct
+# access to those directories regardless of what's inside them.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+</IfModule>

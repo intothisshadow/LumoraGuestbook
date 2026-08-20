@@ -1,0 +1,125 @@
+/*
+ * Lumora Guestbook — Installer stylesheet
+ *
+ * Intentionally separate from the theme system (each theme's style.css):
+ * the installer wizard is a one-time, admin-only screen that runs before
+ * any theme or site settings exist, and this whole directory is deleted
+ * after a successful install. It is not part of the Public-Facing CSS
+ * Rule's scope.
+ */
+
+:root {
+  color-scheme: light dark;
+  --lgb-install-bg: #f4f6f8;
+  --lgb-install-surface: #ffffff;
+  --lgb-install-border: #dde1e6;
+  --lgb-install-text: #212529;
+  --lgb-install-muted: #6c757d;
+  --lgb-install-accent: #0d6efd;
+  --lgb-install-error-bg: #fdecea;
+  --lgb-install-error-text: #7a1f1f;
+  --lgb-install-success-text: #146c2e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lgb-install-bg: #14151c;
+    --lgb-install-surface: #1e2029;
+    --lgb-install-border: #33364a;
+    --lgb-install-text: #e3e5f0;
+    --lgb-install-muted: #9aa0b4;
+    --lgb-install-accent: #6ea8fe;
+    --lgb-install-error-bg: #3a1f1f;
+    --lgb-install-error-text: #f5b5b5;
+    --lgb-install-success-text: #7fd99a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+  background: var(--lgb-install-bg);
+  color: var(--lgb-install-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+.lgb-install-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--lgb-install-surface);
+  border: 1px solid var(--lgb-install-border);
+  border-radius: .5rem;
+  padding: 2rem;
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 0 0 1.5rem;
+}
+
+h2 {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--lgb-install-muted);
+  margin: 1.75rem 0 .75rem;
+  border-top: 1px solid var(--lgb-install-border);
+  padding-top: 1.25rem;
+}
+
+h2:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+
+form label {
+  display: block;
+  font-size: .875rem;
+  margin-bottom: .9rem;
+}
+
+form label input {
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  padding: .5rem .6rem;
+  border: 1px solid var(--lgb-install-border);
+  border-radius: .35rem;
+  background: var(--lgb-install-bg);
+  color: var(--lgb-install-text);
+  font-size: 1rem;
+}
+
+form label input:focus {
+  outline: 2px solid var(--lgb-install-accent);
+  outline-offset: 1px;
+}
+
+button[type="submit"],
+.lgb-install-button {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: .6rem 1.25rem;
+  background: var(--lgb-install-accent);
+  color: #fff;
+  border: none;
+  border-radius: .35rem;
+  font-size: 1rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lgb-install-errors {
+  background: var(--lgb-install-error-bg);
+  color: var(--lgb-install-error-text);
+  border-radius: .35rem;
+  padding: .75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.lgb-install-errors ul { margin: 0; padding-left: 1.1rem; }
+
+.lgb-install-success {
+  color: var(--lgb-install-success-text);
+  font-weight: 600;
+}

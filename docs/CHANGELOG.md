@@ -1,0 +1,107 @@
+# Changelog
+
+All notable changes to Lumora Guestbook are documented here. Of the two
+theme categories, only the canonical themes (`default`, `classic-fansite`)
+are documented — bespoke reskins under `custom themes/` are not. Test
+infrastructure (`PHP Test Suite/`) is not documented either.
+
+## [Unreleased]
+
+### Added
+
+- Admin → Updates page: a summary card at the top (installed version,
+  database schema status, install path, update status, release channel,
+  last checked, and update source/repository) for an at-a-glance view
+  without scrolling — mirrors Lumora Gallery's own Updates page.
+- `classic-fansite` canonical theme: a deep-purple banner/nav/footer shell
+  around a light content panel, in the style of 2000s–2010s fandom sites,
+  sharing design language with Lumora Gallery's and Lumora Press's own
+  `classic-fansite` themes. Covers every public-facing component the
+  `default` theme covers, with full dark-mode support.
+- Initial application skeleton: PDO/MySQL schema (entries, admins,
+  banned IPs, settings), installer wizard, public sign-and-view page,
+  admin login/moderation/settings panel, and the `default` canonical
+  theme with dark-mode support.
+- Anti-spam: honeypot field, time-trap, banned-IP list, optional
+  admin-configured logic question — all implemented as plain, auditable
+  PHP (see `MEMORY.md`'s "No obfuscation, ever" agreement).
+- Admin panel: "View Guestbook" link, and a warning banner (shown on every
+  admin page) when the `install/` directory is still present after a
+  successful install.
+- Self-update system (`admin/update.php`): checks GitHub Releases for
+  newer versions, and updates either by downloading a release directly or
+  via a manually uploaded ZIP — both converge into the same staged
+  pipeline (preflight, download, verify, backup, extract, validate,
+  replace, migrate, cleanup). Backs up `config.php` and the database
+  before replacing files, with a rollback option (config + database only —
+  file changes are not rolled back) if a later stage fails. Updating via
+  GitHub or uploading a ZIP requires the owner admin role.
+- Admin panel: `admin/dashboard.php`, a post-login landing page with
+  pending-approval/total-entry/version stat cards and the 5 most recent
+  entries. Now the default page after logging in.
+- IP whitelisting: `admin/banned-ips.php` is a new dedicated page (split
+  out of Settings) for banning and whitelisting IP addresses by hand, not
+  just via the entry moderation "Ban IP" action. A whitelisted IP always
+  overrides a ban for the same address and can't be banned while
+  whitelisted.
+- Updates page: a System Status panel (PHP version, `ZipArchive`,
+  `allow_url_fopen`, writability, free disk space), a standalone
+  "Re-download Release" action to fetch and checksum a release ahead of
+  installing it, a Full Backups panel (on-demand whole-codebase + database
+  ZIP snapshots, keeping the last 3, downloadable from the admin panel),
+  and a working "Automatically check for updates" setting.
+- Admin password recovery: admin accounts now have an email address on
+  file (collected during install, or backfilled via the new Admin →
+  My Account page). "Forgot password?" on the admin login page sends a
+  single-use, 60-minute reset link (`admin/forgot-password.php`,
+  `admin/reset-password.php`) via `AuthService::requestPasswordReset()`/
+  `resetPassword()`. The request form and the reset link both use generic
+  responses regardless of whether the account exists, and a repeat request
+  within a few minutes is rate-limited. My Account also lets an admin
+  change their own password (current password required).
+- Internal error logging: uncaught exceptions and PHP errors are now
+  caught by handlers registered in `bootstrap.php`, logged in full detail
+  to `storage/logs/error.log` (never web-reachable), and shown to
+  visitors only as a generic "Something went wrong" message — never a
+  stack trace or file path. Also closes a real gap found while verifying
+  this: `mail()` fails completely silently on a host with no MTA
+  configured (no PHP warning at all), so every `lgb_send_mail()` call site
+  (new-entry notification, reply notification, password reset email) now
+  checks its return value and logs a failure instead of losing it silently.
+
+### Changed
+
+- The "Powered by Lumora Guestbook" footer credit (`ThemeRenderer::poweredBy()`,
+  shared by every theme) now links to the official project page
+  (`https://coding.unloved-heart.net/scripts/lumoraguestbook`) instead of
+  the raw GitHub repository.
+
+### Fixed
+
+- `admin/update.php`'s "Manual Update" ZIP upload form was nested inside
+  the same conditional as the "Update via GitHub" button, which only
+  renders once a GitHub check has already found an available update —
+  making the manual upload path completely unreachable in exactly the
+  situation its own help text describes solving ("if this server can't
+  reach GitHub directly"). Restructured as a GitHub / Manual Update tab
+  switcher (matching Lumora Gallery's update page), so the upload form is
+  always reachable independent of GitHub check status, any time the owner
+  is logged in and no update session is already in progress.
+- Both `install/index.php`'s installer and `UpdaterService::stageMigrate()`
+  split a migration `.sql` file into individual statements with a naive
+  `explode(';', $sql)` — splitting on every literal semicolon in the raw
+  file, including ones inside `--` comments. A semicolon mid-comment in
+  `003_admin_email.sql`'s own header ("...existing installs; an admin...")
+  corrupted the statement that followed it, breaking both a fresh install
+  and a real upgrade. Fixed with a new shared `lgb_split_sql_statements()`
+  helper (`include/functions.php`) that strips comments before splitting.
+- `lgb_base_url()` returned the wrong URL when called from any
+  `admin/*.php` page (it treated `admin/` itself as the site root) —
+  broke the admin nav's "View Guestbook" link and the reply-notification
+  email link built from `admin/entries.php`. Fixed in
+  `lgb_detect_base_url()` (`core-paths.php`).
+- Full Backups originally only excluded `storage/updates/` from the
+  snapshot, so `storage/sessions/` and `storage/logs/` got backed up too —
+  pointless for sessions (meaningless after a restore) and a mild exposure
+  in a downloadable ZIP. Now excluded, along with skipping (rather than
+  failing the whole backup on) any single unreadable file.
