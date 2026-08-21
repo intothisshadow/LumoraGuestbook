@@ -201,6 +201,14 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
 
     $appKey = bin2hex(random_bytes(32));
 
+    // Suffixed with a short hash of this install's own app_key rather than
+    // left as a fixed literal — two independent Guestbook installs on the
+    // same domain (e.g. a production site and a /demo/ subdirectory,
+    // LGB-028) would otherwise both use the exact same session cookie
+    // name, so the browser only keeps one login at a time and logging
+    // into the second silently signs the first back out.
+    $sessionName = 'LGB_SESSION_' . substr(hash('crc32b', $appKey), 0, 8);
+
     $configContents = "<?php\n\ndeclare(strict_types=1);\n\nreturn [\n"
         . "    'installed' => true,\n\n"
         . "    'db' => [\n"
@@ -212,7 +220,7 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
         . "        'charset' => " . var_export($dbConfig['charset'], true) . ",\n"
         . "    ],\n\n"
         . "    'base_url' => '',\n\n"
-        . "    'session_name' => 'LGB_SESSION',\n\n"
+        . "    'session_name' => " . var_export($sessionName, true) . ",\n\n"
         . "    'app_key' => " . var_export($appKey, true) . ",\n"
         . "];\n";
 
@@ -223,6 +231,8 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
     if (file_put_contents(LGB_CONFIG_FILE, $configContents) === false) {
         throw new \RuntimeException('Could not write config/config.php — check that the config/ directory is writable.');
     }
+
+    lgb_lock_down_config_file_permissions();
 }
 
 /**

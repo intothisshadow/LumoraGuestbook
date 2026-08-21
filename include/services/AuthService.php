@@ -25,9 +25,6 @@ final class AuthService
 {
     private const SESSION_KEY = 'lgb_admin';
 
-    /** Cookie name for the persistent "remember me" login token. */
-    public const REMEMBER_COOKIE = 'lgb_remember';
-
     /** How long a "remember me" token, and its cookie, stays valid. */
     private const REMEMBER_TOKEN_TTL_DAYS = 30;
 
@@ -45,20 +42,54 @@ final class AuthService
      */
     private const RESET_REQUEST_RATE_LIMIT_MINUTES = 5;
 
+    /**
+     * Admin login is rate-limited per IP (LGB-SEC-002), not per username —
+     * brute-forcing any account from one address is blocked the same way,
+     * and this can't be used to enumerate which usernames exist. A handful
+     * of attempts within a short window is enough to allow a genuine typo
+     * or two without meaningfully slowing down an actual attacker.
+     */
+    private const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
+    private const LOGIN_RATE_LIMIT_WINDOW_MINUTES = 15;
+
     private function __construct()
     {
     }
 
+    /**
+     * Suffixed with a short hash of this install's own app_key rather than
+     * a fixed literal — two independent Guestbook installs on the same
+     * domain (LGB-028) would otherwise both use the exact same cookie
+     * name, and even with the session cookie now install-scoped too
+     * (bootstrap.php's session_name + lgb_cookie_path()), a shared
+     * "remember me" cookie name would still let the second install's
+     * login silently evict the first's persistent token.
+     */
+    private static function rememberCookieName(): string
+    {
+        return 'lgb_remember_' . substr(hash('crc32b', \LGB_APP_KEY), 0, 8);
+    }
+
     public static function attemptLogin(string $username, string $password): bool
     {
+        $ip = lgb_client_ip();
+
+        if (self::isRateLimited($ip)) {
+            return false;
+        }
+
         $admin = GuestbookDB::query(
             'SELECT * FROM lgb_admins WHERE username = :username LIMIT 1',
             ['username' => $username]
         )->fetch();
 
         if ($admin === false || !password_verify($password, $admin['password_hash'])) {
+            self::recordFailedLoginAttempt($ip);
+
             return false;
         }
+
+        self::clearFailedLoginAttempts($ip);
 
         // A new session ID on every successful login prevents session
         // fixation regardless of how the pre-login session was obtained.
@@ -79,6 +110,65 @@ final class AuthService
     }
 
     /**
+     * True once $ip has LOGIN_RATE_LIMIT_MAX_ATTEMPTS or more recorded
+     * failures within the last LOGIN_RATE_LIMIT_WINDOW_MINUTES. A
+     * whitelisted IP (see SpamService) is never rate-limited — the same
+     * "the admin's own connection can never be blocked" guarantee that
+     * already applies to spam bans. An IP that fails to parse (malformed
+     * REMOTE_ADDR) fails open rather than locking out every visitor from
+     * behind whatever produced it.
+     */
+    public static function isRateLimited(string $ip): bool
+    {
+        if (SpamService::isIpWhitelisted($ip)) {
+            return false;
+        }
+
+        $binary = lgb_ip_to_binary($ip);
+        if ($binary === null) {
+            return false;
+        }
+
+        $since = gmdate('Y-m-d H:i:s', time() - self::LOGIN_RATE_LIMIT_WINDOW_MINUTES * 60);
+
+        $row = GuestbookDB::query(
+            'SELECT COUNT(*) AS c FROM lgb_login_attempts WHERE ip_address = :ip AND attempted_at >= :since',
+            ['ip' => $binary, 'since' => $since]
+        )->fetch();
+
+        return $row !== false && (int) $row['c'] >= self::LOGIN_RATE_LIMIT_MAX_ATTEMPTS;
+    }
+
+    private static function recordFailedLoginAttempt(string $ip): void
+    {
+        $binary = lgb_ip_to_binary($ip);
+        if ($binary === null) {
+            return;
+        }
+
+        GuestbookDB::query(
+            'INSERT INTO lgb_login_attempts (ip_address, attempted_at) VALUES (:ip, :at)',
+            ['ip' => $binary, 'at' => gmdate('Y-m-d H:i:s')]
+        );
+    }
+
+    /**
+     * Clears $ip's failure history on a successful login — a legitimate
+     * admin who mistyped a few times isn't left partway toward a lockout
+     * the next time they need to log in, and the table stays small without
+     * needing a scheduled prune job.
+     */
+    private static function clearFailedLoginAttempts(string $ip): void
+    {
+        $binary = lgb_ip_to_binary($ip);
+        if ($binary === null) {
+            return;
+        }
+
+        GuestbookDB::query('DELETE FROM lgb_login_attempts WHERE ip_address = :ip', ['ip' => $binary]);
+    }
+
+    /**
      * Ends the current device's session and, if a "remember me" cookie is
      * present, revokes just that one token — other devices the admin is
      * remembered on stay logged in. Changing your password instead calls
@@ -87,7 +177,7 @@ final class AuthService
      */
     public static function logout(): void
     {
-        $cookie = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        $cookie = $_COOKIE[self::rememberCookieName()] ?? '';
         if ($cookie !== '') {
             $selector = explode(':', $cookie, 2)[0];
             GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE selector = :selector', ['selector' => $selector]);
@@ -198,7 +288,7 @@ final class AuthService
      */
     public static function checkRememberCookie(): void
     {
-        $cookie = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        $cookie = $_COOKIE[self::rememberCookieName()] ?? '';
         if ($cookie === '') {
             return;
         }
@@ -226,9 +316,9 @@ final class AuthService
      */
     public static function setRememberCookie(string $selector, string $validator): void
     {
-        setcookie(self::REMEMBER_COOKIE, $selector . ':' . $validator, [
+        setcookie(self::rememberCookieName(), $selector . ':' . $validator, [
             'expires' => time() + self::REMEMBER_TOKEN_TTL_DAYS * 86400,
-            'path' => '/',
+            'path' => lgb_cookie_path(),
             'secure' => lgb_is_https(),
             'httponly' => true,
             'samesite' => 'Lax',
@@ -237,10 +327,10 @@ final class AuthService
 
     public static function clearRememberCookie(): void
     {
-        if (isset($_COOKIE[self::REMEMBER_COOKIE])) {
-            setcookie(self::REMEMBER_COOKIE, '', [
+        if (isset($_COOKIE[self::rememberCookieName()])) {
+            setcookie(self::rememberCookieName(), '', [
                 'expires' => time() - 3600,
-                'path' => '/',
+                'path' => lgb_cookie_path(),
                 'secure' => lgb_is_https(),
                 'httponly' => true,
                 'samesite' => 'Lax',

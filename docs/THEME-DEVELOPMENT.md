@@ -23,7 +23,7 @@ full rationale.
 | `{THEME_URL}` | Base URL to the active theme's own folder — use for any theme-relative asset (`{THEME_URL}some-image.png`). |
 | `{BASE_URL}` | Base URL of the guestbook installation itself. |
 | `{CONTENT}` | The rendered guestbook fragment — sign form, entries, pagination. See below. |
-| `{POWERED_BY}` | A plain, visible "Powered by Lumora Guestbook" credit link. Remove or edit freely — there is no enforcement mechanism of any kind, unlike the old gbook script this project replaces. |
+| `{POWERED_BY}` | A plain, visible "Powered by Lumora Guestbook" credit link. Remove or edit freely — there is no enforcement mechanism of any kind. |
 | `{COLOR_MODE_INIT}` | An inline `<script>` that sets `data-bs-theme` on `<html>` before first paint, based on `localStorage` or `prefers-color-scheme`. Place inside `<head>`. |
 | `{COLOR_MODE_TOGGLE}` | A button that flips light/dark mode and persists the choice. Place wherever your header layout wants it. |
 

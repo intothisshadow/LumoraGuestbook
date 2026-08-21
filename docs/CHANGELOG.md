@@ -7,8 +7,14 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-08-21
+
 ### Added
 
+- Admin login is now rate-limited per IP (LGB-SEC-002): 5 failed attempts
+  within 15 minutes blocks further attempts from that address — even with
+  the correct password — until the window ages out. A successful login
+  clears that IP's failure history; a whitelisted IP is never rate-limited.
 - Front page now redirects to `install/` instead of showing a plain "not
   installed" message when no `config/config.php` exists yet. The
   installer's Website URL field is also pre-filled with a guess detected
@@ -99,6 +105,34 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ### Fixed
 
+- Two independent installs on the same domain (e.g. a production site and
+  a `/demo/` install) silently signed each other out (LGB-028): the
+  session cookie name was config-driven in principle but every install's
+  `config.php` held the exact same literal string, and both the session
+  and "remember me" cookies were scoped to `Path: /` instead of the
+  install's own subdirectory — logging into one install evicted the
+  other's cookie. Both are now derived from the install's own `app_key`
+  (session name) and actual subdirectory (`Path`, via new
+  `lgb_cookie_path()`), so two installs under different paths of the same
+  domain never collide. Existing installs keep the old shared session
+  name until `config.php` is edited by hand — see `docs/TROUBLESHOOTING.md`.
+- Stored XSS via the guestbook sign form's Website field (LGB-SEC-001):
+  `FILTER_VALIDATE_URL` alone accepted a non-http(s) URL like
+  `javascript://alert(1)` as "valid" (it only checks for a scheme plus a
+  `//` authority, not a particular scheme), which would have rendered
+  straight into the entry's link `href` and executed when a visitor
+  clicked it — `h()` has nothing to escape in a payload with no HTML
+  metacharacters. New `lgb_is_safe_http_url()` requires the scheme itself
+  to be http/https, enforced both at submission and again at render time
+  (an entry with a non-http(s) website now renders as plain text instead
+  of a link, protecting anything stored before this fix).
+- `config/config.php` (database password + `app_key`) was created at
+  whatever the process umask produces — 0644 (world-readable) on a
+  typical shared-hosting umask (LGB-SEC-001). `config/.htaccess` only
+  blocks direct HTTP requests; it does nothing against another local
+  account on the same shared host reading the file straight off disk.
+  Now chmod'd to 0640 right after being written (fresh install) or
+  restored (a rolled-back self-update).
 - Admin panel mobile layout: the top nav (`.lgba-nav`) had no wrapping
   behavior, so on a narrow viewport its own content forced the whole page
   wider than the screen instead of wrapping onto a second line — every
@@ -158,3 +192,11 @@ infrastructure (`PHP Test Suite/`) is not documented either.
   itself. A site already stuck in this state needs the now-empty
   `install/` directory removed by hand once (FTP/File Manager) — this fix
   only prevents it from happening on future installs and updates.
+- `UpdaterService::begin()`'s fallback archive filename (used only when a
+  caller omits `download_name`) interpolated `$release['version']` — which
+  ultimately traces back to a GitHub release tag name this app doesn't
+  control — directly into a filesystem path, unlike `beginFromUpload()`'s
+  equivalent fallback, which already sanitized it through
+  `archiveFilename()`. Found while writing `UpdaterServicePipelineTest.php`
+  (LGB-018). Not reachable today (`UpdateService` always supplies
+  `download_name`), but now goes through the same sanitizer regardless.

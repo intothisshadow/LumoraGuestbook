@@ -41,7 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = (string) ($_POST['password'] ?? '');
         $remember = isset($_POST['remember']);
 
-        if (AuthService::attemptLogin($username, $password)) {
+        if (AuthService::isRateLimited(lgb_client_ip())) {
+            $errors[] = 'Too many failed login attempts from this address. Please try again in a few minutes.';
+        } elseif (AuthService::attemptLogin($username, $password)) {
             $admin = AuthService::currentAdmin();
             if ($remember && $admin !== null) {
                 $token = AuthService::createRememberToken($admin['id']);
@@ -49,9 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             lgb_redirect('dashboard.php');
+        } else {
+            $errors[] = 'Incorrect username or password.';
         }
-
-        $errors[] = 'Incorrect username or password.';
     }
 }
 

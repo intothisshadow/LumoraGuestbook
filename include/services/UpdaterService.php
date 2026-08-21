@@ -282,7 +282,12 @@ final class UpdaterService
             'source' => 'github',
             'version' => $release['version'],
             'download_url' => $release['download_url'],
-            'download_name' => $release['download_name'] ?? ("LumoraGuestbook-v{$release['version']}.zip"),
+            // Sanitized via archiveFilename() (same as beginFromUpload()'s
+            // fallback) rather than interpolated raw — $release['version']
+            // ultimately traces back to a GitHub release tag name, which
+            // this app doesn't control and shouldn't trust in a filesystem
+            // path unescaped.
+            'download_name' => $release['download_name'] ?? self::archiveFilename($release['version']),
             'sha256_url' => $release['sha256_url'],
             // Not knowable from GitHub's release metadata alone — populated
             // once stageValidate() has extracted and read the release's own
@@ -1020,6 +1025,7 @@ final class UpdaterService
 
         if (is_file($backupDir . '/config.php.bak')) {
             copy($backupDir . '/config.php.bak', LGB_CONFIG_FILE);
+            lgb_lock_down_config_file_permissions();
         }
 
         $pdo = GuestbookDB::connection();

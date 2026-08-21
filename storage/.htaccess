@@ -1,5 +1,4 @@
-# Session files and logs. This is the direct fix for the old gbook
-# script's worst habit — never let visitor data (session state, error
+# Session files and logs — never let visitor data (session state, error
 # logs) sit reachable by URL.
 <IfModule mod_authz_core.c>
     Require all denied

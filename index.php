@@ -172,7 +172,12 @@ function validateEntrySubmission(array $old): array
     if ($old['website'] !== '') {
         if (!GuestbookConfig::getBool('use_website_field')) {
             $errors[] = 'Website submissions are not accepted on this guestbook.';
-        } elseif (filter_var($old['website'], FILTER_VALIDATE_URL) === false) {
+        } elseif (!lgb_is_safe_http_url($old['website'])) {
+            // FILTER_VALIDATE_URL alone isn't enough here: it happily
+            // accepts a syntactically valid but non-http(s) URL like
+            // "javascript://%0aalert(1)" (scheme + "//" authority is all
+            // it checks), which would otherwise end up rendered verbatim
+            // as this entry's website link href — see lgb_is_safe_http_url().
             $errors[] = 'That website URL does not look valid.';
         }
     }

@@ -60,9 +60,7 @@ if (!function_exists('lgb_csrf_field')) {
 
 if (!function_exists('lgb_csrf_verify')) {
     /**
-     * hash_equals() guards against timing attacks on the token comparison —
-     * the same class of weakness the old gbook script had on its admin
-     * password check, just for a different value.
+     * hash_equals() guards against timing attacks on the token comparison.
      */
     function lgb_csrf_verify(?string $submittedToken): bool
     {
@@ -97,6 +95,42 @@ if (!function_exists('lgb_client_ip')) {
     function lgb_client_ip(): string
     {
         return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+}
+
+if (!function_exists('lgb_lock_down_config_file_permissions')) {
+    /**
+     * Restricts config/config.php to 0640 (owner rw, group r, no access
+     * for anyone else) after it's (re)written. `file_put_contents()`
+     * creates a file at the process umask's default — 0644 on a typical
+     * shared-hosting umask of 0022, world-readable — which on shared
+     * hosting means any other local account on the same physical server
+     * can read the database password and app_key straight off disk;
+     * config/.htaccess only stops direct HTTP requests, it has no bearing
+     * on local filesystem access. Called both by install/index.php (fresh
+     * install) and UpdaterService::rollback() (restoring config.php from
+     * its pre-update backup), since either path can (re)create the file.
+     * chmod() emits an E_WARNING (not an exception) on failure, so a
+     * temporary handler logs that instead of letting it print into
+     * whatever response is mid-flight — failing isn't fatal either way
+     * (some hosts don't allow it, or already lock this down at a higher
+     * level).
+     */
+    function lgb_lock_down_config_file_permissions(): void
+    {
+        set_error_handler(static function (int $severity, string $message): bool {
+            lgb_log_error('config.php permission lockdown: ' . $message);
+
+            return true;
+        });
+
+        try {
+            if (!chmod(LGB_CONFIG_FILE, 0640)) {
+                lgb_log_error('config.php permission lockdown: chmod to 0640 failed — check its permissions manually.');
+            }
+        } finally {
+            restore_error_handler();
+        }
     }
 }
 
@@ -154,6 +188,57 @@ if (!function_exists('lgb_base_url')) {
         $cached = $configured !== '' ? rtrim($configured, '/') . '/' : lgb_detect_base_url();
 
         return $cached;
+    }
+}
+
+if (!function_exists('lgb_cookie_path')) {
+    /**
+     * The `path` every cookie this app sets (session, CSRF-adjacent via
+     * the session, "remember me") should be scoped to — this install's
+     * own subdirectory (e.g. "/guestbook/"), never the domain-wide
+     * default "/". Two independent installs living under different
+     * subdirectories of the same domain (LGB-028 — a production site and
+     * a /demo/ install, say) would otherwise have cookies that are
+     * identical in every way a browser distinguishes them (name, domain,
+     * path all the same once the session name is also fixed), so logging
+     * into one silently evicts the other. Deliberately uses
+     * lgb_detect_base_url() (always the live, request-derived location)
+     * rather than lgb_base_url() (which can be overridden in
+     * GuestbookConfig for display purposes) — cookie scoping has to match
+     * where the app actually is, not a configured display URL that could
+     * point somewhere else entirely.
+     */
+    function lgb_cookie_path(): string
+    {
+        $path = parse_url(lgb_detect_base_url(), PHP_URL_PATH);
+
+        return is_string($path) && $path !== '' ? $path : '/';
+    }
+}
+
+if (!function_exists('lgb_is_safe_http_url')) {
+    /**
+     * True only for a syntactically valid http:// or https:// URL.
+     * FILTER_VALIDATE_URL alone isn't enough to treat a value as safe to
+     * render as an href — it only checks for a scheme and an authority
+     * component, and happily passes something like
+     * "javascript://%0aalert(document.cookie)" (a real bypass: `//` reads
+     * as an authority, and inside a `<a href>` the %0a decodes to a
+     * newline that turns the `//` into a JS line comment, making the rest
+     * execute) — h() has nothing to escape there since it contains no HTML
+     * metacharacters. Used both at submission time (index.php's guestbook
+     * sign form) and again at render time (ThemeRenderer) as defense in
+     * depth for any entry stored before this check existed.
+     */
+    function lgb_is_safe_http_url(string $url): bool
+    {
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+
+        $scheme = parse_url($url, PHP_URL_SCHEME);
+
+        return is_string($scheme) && in_array(strtolower($scheme), ['http', 'https'], true);
     }
 }
 

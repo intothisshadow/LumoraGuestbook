@@ -17,7 +17,6 @@ more details.
 
 Full license text: <https://www.gnu.org/licenses/gpl-3.0.en.html>
 
-Unlike the old PHPJunkyard "gbook" script this project replaces, there is no
-separate paid license to remove attribution, no DRM/obfuscated
+There is no separate paid license to remove attribution, no DRM/obfuscated
 license-check code, and no restriction on creating derivative works — GPL
 terms apply, in full, to everyone.

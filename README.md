@@ -60,7 +60,7 @@ LumoraGuestbook/
 - Sign the book with name, message, optional email/website, optional
   private entries
 - Admin moderation: approve, delete, reply, ban by IP; optional "Remember
-  me" persistent login
+  me" persistent login; admin login is rate-limited per IP
 - Honeypot + time-trap + banned-IP-list + optional logic-question spam
   defenses — all plain, readable code, nothing obfuscated
 - Fully themeable public pages via `{TOKEN}` templates and CSS custom

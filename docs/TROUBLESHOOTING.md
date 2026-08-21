@@ -56,6 +56,80 @@ next time something new is created there.
   loosening the directory's session-file permissions generally. Stale
   session files (no active session behind them) are safe to just delete.
 
+## Is `config/config.php` readable by anyone else on this server?
+
+It holds your database password and the app's `app_key` — worth checking
+once after install, especially on shared hosting where other customers'
+accounts run on the same physical machine. `config/.htaccess` only blocks
+*direct HTTP requests* to it; it does nothing against another local
+account on the same host reading it straight off disk if the file's own
+Unix permissions allow it.
+
+The installer (and a rolled-back self-update, which restores this file
+from its pre-update backup) both set it to `0640` — owner read/write,
+group read, no access for anyone else — automatically. Verify with:
+
+```bash
+stat -c "%a %U:%G" config/config.php
+```
+
+`640` is correct. If it shows `644`, `664`, or anything with the last
+digit non-zero (`chmod`-speak for "world-readable"), fix it by hand:
+
+```bash
+chmod 640 config/config.php
+```
+
+**On a local dev box with the same owner/web-server-user split described
+above** (files owned by `youruser`, served by `www-data`, not in the same
+group): the automatic `0640` grants read access to *the file's own group*,
+which only helps the web server if `www-data` happens to be a member of
+that group. If it isn't, `0640` alone leaves the site broken — every
+request fails with "Permission denied" trying to read `config/config.php`
+(check your web server's own error log, not `storage/logs/error.log`,
+since the app can't even bootstrap far enough to write there). This bit us
+directly: applying the file-permission hardening to an existing preview
+install broke it immediately. Fix with the same ACL approach as above,
+scoped to just this one file:
+
+```bash
+setfacl -m u:www-data:r config/config.php
+```
+
+A **fresh** install/self-update on a box that already has the recursive
+`config/` ACL from the section above set up won't hit this — `config.php`
+inherits the default ACL entry automatically when it's created, and
+`chmod(0640)` only recalculates the ACL *mask* (capping the effective
+permission), it doesn't remove the entry itself. This only bites an
+existing `config.php` that predates that ACL setup.
+
+## Two installs on the same domain sign each other out
+
+If you run more than one Guestbook install under the same domain (a
+production site and a `/demo/` install, say), and logging into one admin
+panel silently logs you out of the other, this was a real bug (LGB-028)
+now fixed — but only for installs that install (or reinstall) *after* the
+fix landed. An install's `session_name` is written once, into
+`config/config.php`, at install time; there's no code path that rewrites
+an already-installed site's config file on its own.
+
+For an existing install still showing the old shared `'LGB_SESSION'`
+name, fix it by hand — edit `config/config.php` and change the
+`session_name` line to something unique to that install, e.g.:
+
+```php
+'session_name' => 'LGB_SESSION_' . substr(hash('crc32b', $anythingUniqueToThisInstall), 0, 8),
+```
+
+or just any distinct literal string per install (`'LGB_SESSION_PROD'` vs.
+`'LGB_SESSION_DEMO'`, say) — the exact value doesn't matter, only that
+every install on the same domain has a different one. Do this for **every**
+install sharing the domain, not just one (two installs both still on the
+old literal `'LGB_SESSION'` will still collide with each other even after
+fixing a third). Every admin currently logged into that install will be
+signed out the next time they load a page (the session cookie name just
+changed), which is expected.
+
 ## Installer says it can't connect to the database
 
 Double-check host, port, database name, username, and password. If your
@@ -109,9 +183,3 @@ Check that file first. Common causes: the MySQL credentials in
 `config/config.php` are stale (a password changed, a database moved), or
 `storage/sessions/` isn't writable by the web server user.
 
-## The old gbook script's `entries.txt` — can I import it?
-
-Not automatically. There is no migration tool for the flat-file gbook190
-format at this time (see TODO.md for whether one gets prioritized). Old
-guestbook signatures would need to be imported into `lgb_entries` by hand
-or with a one-off script.

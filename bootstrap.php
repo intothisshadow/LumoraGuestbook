@@ -113,6 +113,13 @@ if (empty($lgbConfigFile['installed'])) {
     exit;
 }
 
+// This install's own random secret, generated once at install time
+// (install/index.php) — currently only used to derive a per-install
+// unique cookie name (AuthService's "remember me" cookie, LGB-028), kept
+// as a named constant rather than reaching into $lgbConfigFile directly
+// wherever it's needed.
+define('LGB_APP_KEY', $lgbConfigFile['app_key']);
+
 \LumoraGuestbook\Db\GuestbookDB::configure($lgbConfigFile['db']);
 
 // Session storage lives under storage/sessions rather than the shared
@@ -126,7 +133,9 @@ session_name($lgbConfigFile['session_name']);
 
 session_set_cookie_params([
     'lifetime' => 0,
-    'path' => '/',
+    // Scoped to this install's own subdirectory, not the domain-wide
+    // default "/" — see lgb_cookie_path()'s docblock for why (LGB-028).
+    'path' => lgb_cookie_path(),
     'secure' => lgb_is_https(),
     'httponly' => true,
     'samesite' => 'Lax',

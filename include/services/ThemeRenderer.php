@@ -203,9 +203,19 @@ final class ThemeRenderer
         $html .= '<header class="lum-entry-header">';
         $html .= '<span class="lum-entry-name">' . h($entry['name']) . '</span>';
 
+        // lgb_is_safe_http_url() (not just h()) gates the href — index.php
+        // already rejects a non-http(s) website at submission time, but an
+        // entry stored before that check existed could still have one, and
+        // h() alone has nothing to escape in a scheme-based XSS payload
+        // like "javascript://%0aalert(1)". Falls back to plain (still
+        // escaped) text rather than silently dropping the value.
         if (!empty($entry['website'])) {
-            $target = $newWindow ? ' target="_blank" rel="nofollow noopener"' : ' rel="nofollow"';
-            $html .= ' <a class="lum-entry-website" href="' . h($entry['website']) . '"' . $target . '>' . h($entry['website']) . '</a>';
+            if (lgb_is_safe_http_url($entry['website'])) {
+                $target = $newWindow ? ' target="_blank" rel="nofollow noopener"' : ' rel="nofollow"';
+                $html .= ' <a class="lum-entry-website" href="' . h($entry['website']) . '"' . $target . '>' . h($entry['website']) . '</a>';
+            } else {
+                $html .= ' <span class="lum-entry-website">' . h($entry['website']) . '</span>';
+            }
         }
 
         if (!empty($entry['email']) && !$hideEmails) {
@@ -261,9 +271,8 @@ final class ThemeRenderer
     }
 
     /**
-     * Plain, visible, and removable by editing template.html — the direct
-     * opposite of the old gbook script's obfuscated, license-gated credit
-     * link. No enforcement mechanism of any kind.
+     * Plain, visible, and removable by editing template.html — no
+     * enforcement mechanism of any kind.
      */
     private static function poweredBy(): string
     {
