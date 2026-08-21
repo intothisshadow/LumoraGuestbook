@@ -5,7 +5,42 @@ theme categories, only the canonical themes (`default`, `classic-fansite`)
 are documented — bespoke reskins under `custom themes/` are not. Test
 infrastructure (`PHP Test Suite/`) is not documented either.
 
-## [Unreleased]
+## [0.3.0] — 2026-08-21
+
+### Added
+
+- Opt-in anonymous install ping (LGB-032). A new, off-by-default
+  **Privacy** section on Admin → Settings sends a minimal, anonymous ping
+  (a randomly generated install ID, the Lumora Guestbook version, and the
+  PHP version — nothing else) to a dedicated endpoint roughly once a
+  month, so the maintainer can see a rough count of active installs and
+  PHP-version adoption. Fails silently on any network error and never
+  blocks an admin action. New `InstallPingService` class, deliberately
+  independent of the existing GitHub update checker.
+- Admin → Updates page: release notes now render a fuller Markdown subset
+  (LGB-029) — headings, numbered lists, italics, fenced code blocks,
+  nested bullet/numbered lists, and horizontal rules, on top of the
+  existing links/bold/inline-code/flat-list support. Escaping still
+  happens first, so raw HTML in a release body is never rendered.
+- New `reset-password.php` (LGB-031): an emergency admin password reset
+  in the guestbook root, for hosts where the mail-based "Forgot
+  password?" flow can't be used. Uploaded via FTP and opened directly in
+  a browser, no login required — the same trust model as
+  `install/index.php` — and deletes itself after a successful reset. If
+  it can't self-delete, or is left in place unused, the admin panel now
+  warns on every page (same as the existing `install/`-still-present
+  warning) with a one-click authenticated way to remove it. Self-updates
+  also remove it automatically after replacing application files, the
+  same way they already remove a reappeared `install/`.
+
+### Changed
+
+- Admin → Updates page: a release's full notes (LGB-030) are now
+  collapsed behind a "Release Notes" toggle, closed by default, and
+  scroll within their own capped-height box once opened, instead of
+  always rendering expanded and pushing Update Settings/System
+  Status/Update History far down the page on a release with a long
+  changelog.
 
 ## [0.2.0] — 2026-08-21
 

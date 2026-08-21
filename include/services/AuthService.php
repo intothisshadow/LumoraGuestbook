@@ -139,7 +139,15 @@ final class AuthService
         return $row !== false && (int) $row['c'] >= self::LOGIN_RATE_LIMIT_MAX_ATTEMPTS;
     }
 
-    private static function recordFailedLoginAttempt(string $ip): void
+    /**
+     * Records one failed attempt against $ip's shared lockout history.
+     * Public (not just called from attemptLogin()) because
+     * reset-password.php — the unauthenticated emergency password
+     * reset — deliberately reuses this same lockout rather than keeping a
+     * separate one, since both are equally sensitive unauthenticated admin
+     * auth surfaces.
+     */
+    public static function recordFailedLoginAttempt(string $ip): void
     {
         $binary = lgb_ip_to_binary($ip);
         if ($binary === null) {
@@ -153,12 +161,13 @@ final class AuthService
     }
 
     /**
-     * Clears $ip's failure history on a successful login — a legitimate
-     * admin who mistyped a few times isn't left partway toward a lockout
-     * the next time they need to log in, and the table stays small without
-     * needing a scheduled prune job.
+     * Clears $ip's failure history on a successful login (or successful
+     * emergency reset — see recordFailedLoginAttempt()'s docblock) — a
+     * legitimate admin who mistyped a few times isn't left partway toward
+     * a lockout the next time they need in, and the table stays small
+     * without needing a scheduled prune job.
      */
-    private static function clearFailedLoginAttempts(string $ip): void
+    public static function clearFailedLoginAttempts(string $ip): void
     {
         $binary = lgb_ip_to_binary($ip);
         if ($binary === null) {
@@ -392,6 +401,46 @@ final class AuthService
         return $row !== false;
     }
 
+    /**
+     * Every admin username, oldest account first — used by
+     * reset-password.php (the unauthenticated emergency reset) purely to
+     * remind whoever reaches that page which accounts exist, since this
+     * project is multi-admin and FanUpdate-style scripts of this kind
+     * historically assumed a single admin.
+     *
+     * @return list<string>
+     */
+    public static function listAdminUsernames(): array
+    {
+        $rows = GuestbookDB::query('SELECT username FROM lgb_admins ORDER BY id ASC')->fetchAll();
+
+        return array_column($rows, 'username');
+    }
+
+    /**
+     * Sets $username's password directly, with no reset token involved —
+     * used only by reset-password.php, the unauthenticated emergency
+     * reset page whose trust model is filesystem access (see that file's
+     * docblock), not a token. Returns false if no admin has that
+     * username, otherwise delegates to updatePassword() for the actual
+     * write (hashing, remember-token revocation).
+     */
+    public static function resetPasswordForUsername(string $username, string $newPassword): bool
+    {
+        $admin = GuestbookDB::query(
+            'SELECT id FROM lgb_admins WHERE username = :username LIMIT 1',
+            ['username' => $username]
+        )->fetch();
+
+        if ($admin === false) {
+            return false;
+        }
+
+        self::updatePassword((int) $admin['id'], $newPassword);
+
+        return true;
+    }
+
     /** @return array{id: int, username: string, email: ?string, role: string}|null */
     public static function findById(int $adminId): ?array
     {
@@ -467,14 +516,7 @@ final class AuthService
             return;
         }
 
-        $token = bin2hex(random_bytes(32));
-        $expiresAt = gmdate('Y-m-d H:i:s', time() + self::RESET_TOKEN_TTL_MINUTES * 60);
-
-        GuestbookDB::query(
-            'UPDATE lgb_admins SET reset_token_hash = :hash, reset_expires_at = :expires WHERE id = :id',
-            ['hash' => hash('sha256', $token), 'expires' => $expiresAt, 'id' => $admin['id']]
-        );
-
+        $token = self::issueResetToken((int) $admin['id']);
         $resetUrl = lgb_base_url() . 'admin/reset-password.php?token=' . $token;
         $mailSent = lgb_send_mail(
             $admin['email'],
@@ -499,6 +541,24 @@ final class AuthService
         $minutesRemaining = (strtotime($resetExpiresAt) - time()) / 60;
 
         return $minutesRemaining > (self::RESET_TOKEN_TTL_MINUTES - self::RESET_REQUEST_RATE_LIMIT_MINUTES);
+    }
+
+    /**
+     * Generates a fresh single-use reset token for $adminId, stores its
+     * hash + expiry, and returns the raw token. Only the SHA-256 hash is
+     * ever persisted; the raw token exists solely in the return value.
+     */
+    private static function issueResetToken(int $adminId): string
+    {
+        $token = bin2hex(random_bytes(32));
+        $expiresAt = gmdate('Y-m-d H:i:s', time() + self::RESET_TOKEN_TTL_MINUTES * 60);
+
+        GuestbookDB::query(
+            'UPDATE lgb_admins SET reset_token_hash = :hash, reset_expires_at = :expires WHERE id = :id',
+            ['hash' => hash('sha256', $token), 'expires' => $expiresAt, 'id' => $adminId]
+        );
+
+        return $token;
     }
 
     /**

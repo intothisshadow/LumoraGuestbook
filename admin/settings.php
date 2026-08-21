@@ -21,6 +21,7 @@ require_once __DIR__ . '/includes/layout.php';
 
 use LumoraGuestbook\Services\AuthService;
 use LumoraGuestbook\Services\GuestbookConfig;
+use LumoraGuestbook\Services\InstallPingService;
 
 AuthService::requireLogin('index.php');
 
@@ -35,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'require_approval', 'use_website_field', 'use_private_entries',
             'hide_emails', 'links_open_new_window', 'one_entry_per_session',
             'notify_on_new_entry', 'notify_visitor_on_reply',
+            'install_ping_enabled',
         ];
         $textKeys = [
             'site_title', 'website_title', 'website_url', 'theme',
@@ -67,8 +69,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($errors === []) {
+            // Detect the install-ping opt-in transition before overwriting
+            // it, so an immediate first ping can fire the moment it's
+            // switched on rather than waiting for the next admin page
+            // load's periodic check.
+            $pingWasEnabled = InstallPingService::isEnabled();
+
             GuestbookConfig::setMany($values);
             $notice = 'Settings saved.';
+
+            if (!$pingWasEnabled && InstallPingService::isEnabled()) {
+                try {
+                    InstallPingService::sendPing();
+                } catch (\Throwable) {
+                    // Non-fatal — the periodic check on the next admin
+                    // page load will retry.
+                }
+            }
         }
     }
 }
@@ -123,6 +140,21 @@ admin_notice($notice);
     <label>Notify email <input type="email" name="notify_email" value="<?php echo h(GuestbookConfig::get('notify_email')); ?>"></label>
     <label class="lgba-checkbox"><input type="checkbox" name="notify_on_new_entry" <?php echo GuestbookConfig::getBool('notify_on_new_entry') ? 'checked' : ''; ?>> Email me when a new entry is submitted</label>
     <label class="lgba-checkbox"><input type="checkbox" name="notify_visitor_on_reply" <?php echo GuestbookConfig::getBool('notify_visitor_on_reply') ? 'checked' : ''; ?>> Email the visitor when I reply to their entry</label>
+
+    <h2>Privacy</h2>
+    <label class="lgba-checkbox"><input type="checkbox" name="install_ping_enabled" <?php echo GuestbookConfig::getBool('install_ping_enabled') ? 'checked' : ''; ?>> Anonymous install ping</label>
+    <p class="lgba-hint">
+        Off by default. When enabled, Lumora Guestbook periodically sends a tiny, anonymous
+        ping (roughly once a month, plus once immediately when you turn this on) to let the
+        developer see a rough count of active installs. The ping contains exactly three values
+        &mdash; a randomly generated install ID, your Guestbook version, and your PHP version
+        &mdash; and nothing else: no domain, site title, admin email, entry content, or visitor
+        data is ever sent. Disabling this at any time stops all future pings.
+        <?php $installUuid = GuestbookConfig::get('install_uuid'); ?>
+        <?php if ($installUuid !== ''): ?>
+            Install ID: <code><?php echo h($installUuid); ?></code>
+        <?php endif; ?>
+    </p>
 
     <button type="submit">Save Settings</button>
 </form>

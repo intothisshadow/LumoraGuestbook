@@ -56,6 +56,11 @@ final class GuestbookConfig
         'update_check_at' => '0',
         'update_history' => '',
         'update_last_download' => '',
+
+        // Opt-in anonymous install ping (LGB-032)
+        'install_ping_enabled' => '0',
+        'install_uuid' => '',
+        'install_ping_last_sent_at' => '0',
     ];
 
     private function __construct()

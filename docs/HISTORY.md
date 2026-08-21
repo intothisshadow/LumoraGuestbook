@@ -4,6 +4,241 @@ Archive of completed TODO.md tickets, moved here on release.
 
 ---
 
+## v0.3.0 (2026-08-21)
+
+Second public release — a fuller Markdown subset for Updates-page release
+notes, a collapsible/height-capped release notes panel so a long changelog
+no longer pushes the rest of the Updates page down, a mail-free emergency
+admin password reset (`reset-password.php`) for hosts where outbound mail
+isn't configured, and an opt-in anonymous install ping so the maintainer
+can see a rough count of active installs and PHP-version adoption. See
+`docs/CHANGELOG.md` for the user-facing changelog.
+
+## LGB-029. Full Markdown rendering for release notes
+
+**Status:** Complete.
+
+`UpdateService::renderNotes()` was a deliberately minimal, hand-rolled
+Markdown subset (links, bold, inline code, flat bullet lists only). It had
+no support for headings (`##`), numbered lists, italics, fenced code
+blocks, nested lists, or horizontal rules — this release's own
+release-notes file (`Releases/LumoraGuestbook-v{version}-release-notes.md`)
+already uses `##` section headings with emoji per the `CLAUDE.md` Release
+workflow, which previously rendered as literal `##` text inside a `<p>`,
+not an actual heading, when pasted into a GitHub release body and checked
+on this page.
+
+- [x] Decide the approach: extend the existing hand-rolled subset (stays
+      dependency-free, matches this project's "no obfuscation, everything
+      auditable" preference, but keeps growing a bespoke parser) vs. a
+      small, well-reviewed Markdown library (more complete/correct, but a
+      new dependency — check whether Composer is already an acceptable
+      precedent here, given the admin-only `PHP Test Suite/` already uses
+      it but the app itself currently has zero runtime dependencies).
+      Chose to extend the hand-rolled subset: the app has zero runtime
+      dependencies today, and a Markdown library would be the first one —
+      the auditability goal and the small, closed set of syntax this
+      project's own release notes actually use don't justify it.
+- [x] At minimum, add heading support (`#`/`##`/`###`) so this project's
+      own emoji-headed release notes actually render as headings, not
+      literal `##` text. Implemented `#` through `######`.
+- [x] Keep the existing XSS-resistance guarantee: escape first
+      (`h($markdown)`), then re-introduce only a fixed, safe set of
+      formatting patterns — never let raw HTML through from a release
+      body, which is GitHub-sourced but not a fully trusted input from
+      this app's point of view.
+- [x] Update `PHP Test Suite/Unit/UpdateServiceRenderNotesTest.php` for
+      whatever new syntax gets supported.
+
+Also added: numbered lists, italics (`*text*`), fenced code blocks
+(inline formatting deliberately not applied inside them), nested
+bullet/numbered lists by indentation (mixed types supported), and
+horizontal rules (`---`/`***`/`___`). Added matching
+`.lgba-release-notes` CSS in `admin/assets/admin.css` for the new
+elements (headings, `<ol>`, `<hr>`, `<pre><code>`, nested lists).
+
+## LGB-030. Contain long release notes on the Updates page
+
+**Status:** Complete.
+
+`admin/update.php` renders a release's full notes inline
+(`<div class="lgba-release-notes">`, right under the release card, no
+height limit — `admin/assets/admin.css`'s `.lgba-release-notes` rule only
+sets margin/font-size). A release with a long changelog (this project's
+own v0.2.0 notes are a good example) pushes the whole Updates page — the
+Update Settings form, System Status table, Update History, Full Backups —
+far down the page, all to make room for release notes an admin usually
+only skims once.
+
+- [x] Collapsed the whole thing behind a `<details>`/`<summary>`
+      ("Release Notes") in `admin/update.php`, closed by default — same
+      native, no-JS-framework element `admin/entries.php`'s own Reply
+      form already uses, so the common case (admin just wants to see "is
+      there an update, yes/no") isn't buried under notes text at all
+      unless asked for.
+- [x] Capped `.lgba-release-notes` itself (still rendered inside the
+      `<details>` once opened) to `max-height: 420px` with its own
+      `overflow-y: auto`, boxed with a border and `--lgba-surface`
+      background (not `--lgba-bg` — that's what nested `<pre>` blocks
+      use specifically to stand out against their surroundings, so the
+      scroll box needed a different shade) — same "contain it, don't let
+      it dominate" approach the LGB-023 mobile pass used for wide
+      `<table>`s via `.lgba-table-scroll`, for when the notes are long
+      even after expanding.
+- [x] Verified against this project's own v0.2.0 release notes (genuinely
+      long) on the local preview install, in both light and dark mode:
+      collapsed by default, `Update Settings` no longer pushed down the
+      page; opening it confirmed via `getComputedStyle()` that a 2491px
+      tall notes body is correctly clipped to an 418px scrollable box
+      (`scrollHeight > clientHeight`), and confirmed the nested `<pre>`/`<code>`
+      styling (e.g. the `WingedReverie` theme reference) still reads
+      correctly against the new box background rather than blending into
+      it.
+- [x] Dark mode: no new CSS variables needed — every new rule uses the
+      existing `--lgba-surface`/`--lgba-border`/`--lgba-accent` tokens,
+      which are already defined for both color schemes.
+
+## LGB-031. Mail-free password reset for local/no-mail installs
+
+**Status:** Complete.
+
+`AuthService::requestPasswordReset()`/`admin/forgot-password.php` already
+cover the normal case (time-limited, single-use token emailed as a link
+to `admin/reset-password.php?token=...`), but the only way to trigger
+that flow is `mail()`, which frequently isn't configured on local dev
+boxes (see `docs/TROUBLESHOOTING.md`'s "Use the **Forgot password?**
+link" section) — the documented fallback was a manual SQL
+`UPDATE ... password_hash`, requiring a hand-generated bcrypt hash. Must
+be reachable entirely from a browser plus FTP/file-manager access — no
+SSH/terminal — since that's the access this project's actual audience
+(shared hosting, fanlisting owners) has.
+
+- [x] Two approaches were considered and the second one shipped. First,
+      a Lumora Gallery-style recovery file (`admin/forgot_password.php`
+      writes the reset URL to a `.txt` file instead of requiring mail) —
+      built, then reverted: reusing the existing token flow added real
+      complexity (the token is already tied to a specific admin ahead of
+      time, rate-limited per-account, and easy to get into a stuck state
+      during testing) for no real gain over the second approach. Second —
+      and what shipped — a FanUpdate-style uploadable, self-deleting
+      script: new root-level `reset-password.php`, opened directly in a
+      browser with no login, same trust model as `install/index.php`
+      (reaching the file at all already means FTP/file-manager access,
+      which is the authentication). Deletes itself after a successful
+      reset; shows a manual-deletion warning if `unlink()` fails (e.g.
+      file ownership differs from the PHP process user, as it did in
+      local dev testing — confirmed working correctly).
+- [x] Adapted the FanUpdate pattern for this project's multi-admin
+      architecture (owner + admin roles) — FanUpdate assumes one admin.
+      New `AuthService::listAdminUsernames()` populates a `<select>` of
+      existing accounts rather than asking for a typed username, and new
+      `AuthService::resetPasswordForUsername()` sets the chosen account's
+      password directly (delegates to the existing `updatePassword()`
+      for hashing + remember-token revocation) — no reset token
+      involved, since the page's own filesystem-access trust model is
+      the authentication, exactly like `install/index.php` never checks
+      a token either.
+- [x] Reused the existing login-attempt lockout (`lgb_login_attempts`,
+      `AuthService::isRateLimited()`) rather than building a separate
+      store — `recordFailedLoginAttempt()`/`clearFailedLoginAttempts()`
+      were made `public` (previously private, only called from
+      `attemptLogin()`) so this page can share them. Only slows down
+      someone probing the URL without real access; the real gate is
+      filesystem access, per the docblock.
+- [x] Verified end-to-end against the local preview install: opened
+      `reset-password.php`, reset the `Ariane` account's password
+      through the browser form, confirmed the new password logs in at
+      `admin/index.php`, and confirmed the self-delete correctly failed
+      (with the manual-deletion warning shown) when file ownership
+      didn't match the PHP process — matching the intended fallback
+      behavior rather than silently doing nothing.
+- [x] `docs/TROUBLESHOOTING.md`'s "Use the **Forgot password?** link"
+      section now documents this ahead of the manual SQL `UPDATE` (kept
+      the SQL fallback for hosts where even FTP access isn't available).
+- [x] Handled the same "shouldn't sit on the server when not needed"
+      requirement for install/updates that `install/` already solves for
+      itself — `reset-password.php` ships in every release, so it would
+      otherwise silently reappear after a self-update even if an admin
+      had deleted their own copy. `UpdaterService::stageCleanup()` now
+      removes it after every update, right next to the existing `install/`
+      re-removal it already does for the exact same reason. Also added
+      `admin_reset_script_warning()` (mirrors `admin_installer_warning()`)
+      on every admin page plus a new one-click authenticated
+      `admin/delete-reset-script.php`, for the case a running update
+      isn't what put it there (fresh install, or a manual re-upload that
+      never got used) — safe to gate behind login here, unlike
+      `reset-password.php` itself, since an admin account already exists
+      by the time anyone can see this warning.
+- [x] Verified the one-click delete path too: confirmed the warning
+      appears on the dashboard while the file is present, and confirmed
+      clicking through correctly fails-safe (banner keeps showing, file
+      untouched) in this local dev setup where the PHP process user
+      doesn't own the file — the same ownership mismatch already seen in
+      the self-delete test above. Expected to succeed on real shared
+      hosting, where the FTP account and the PHP process are typically
+      the same user.
+
+## LGB-032. Opt-In Anonymous Install Ping
+
+**Status:** Complete.
+
+Same feature as Lumora Gallery's install ping (`InstallPingService`) and
+FanUpdate Redux's (`class/Service/InstallPingService.php`): an opt-in,
+off-by-default mechanism that lets the maintainer see a rough, anonymous
+count of active installs and their PHP-version spread, without collecting
+anything that identifies a specific site.
+
+- [x] `include/services/InstallPingService.php` (namespace
+      `LumoraGuestbook\Services`, autoloaded like every other service) —
+      generates and persists a random UUIDv4 install ID
+      (`install_uuid` config key) the first time the feature is enabled,
+      sends `{install_uuid, version, php_version}` as JSON to a dedicated
+      endpoint via `ENDPOINT`, and records the last-attempt timestamp
+      (`install_ping_last_sent_at`) regardless of success/failure so a
+      failed attempt is retried on the next ~30-day interval rather than
+      on every page load. Every failure mode (disabled, DB error, network
+      error) is swallowed silently — this can never produce a user-facing
+      error or block an admin action.
+- [x] `maybeSendPing()` wired into `admin/includes/layout.php`'s
+      `admin_header()`, called on every admin page load — cheap no-op
+      unless enabled and the interval has elapsed.
+- [x] `admin/settings.php` — new **Privacy** section: an
+      `install_ping_enabled` checkbox (default off), a full disclosure of
+      exactly what's sent and never sent, and the install UUID shown once
+      generated. Detects the enable transition and fires an immediate
+      first ping via `InstallPingService::sendPing()`, same pattern as
+      Lumora Gallery's `admin/config.php`.
+- [x] `include/services/GuestbookConfig.php` — added
+      `install_ping_enabled`/`install_uuid`/`install_ping_last_sent_at` to
+      `DEFAULTS` so a fresh install (pre-settings-save) behaves correctly.
+- [x] Deliberately independent of `UpdateService` (the GitHub
+      release-check): separate endpoint, separate config keys, separate
+      request — enabling/disabling one never affects the other.
+- [x] Server-side receiver + stats page: `install-tracking-server/`
+      (project root, sibling of `LumoraGuestbook/` — not part of the
+      application repository, same as Lumora Gallery's and FanUpdate
+      Redux's own `install-tracking-server/`). Shares the existing
+      `codeunlovedheart_lumora_install_tracking` database with those two
+      apps; own table `lgb_install_pings`, own `ping.php`/
+      `install-stats.php`. See `install-tracking-server/README.md` for
+      deployment steps and `install-tracking-server/install-tracking-plan.md`
+      for the design rationale.
+- [x] Added a `lumora-guestbook` entry to the shared
+      `install-tracking-dashboard`'s `config.php`/`config.sample.php`
+      `apps` array (table `lgb_install_pings`, version column `version`)
+      so the combined cross-app view picks it up — no other dashboard
+      code needed changing, per its own "Adding another tracked app
+      later" docs.
+- [x] Deploy `install-tracking-server/public_html/` to
+      `https://coding.unloved-heart.net/lumoraguestbook/install-tracking-server/`
+      (matching `InstallPingService::ENDPOINT`), import `schema.sql` into
+      the shared database, and fill in a real `stats_auth.password_hash`
+      in `install-tracking-server/public_html/config.php` — currently
+      still a placeholder hash. Not required for the client-side feature
+      to ship; pings simply won't be received until this is done.
+
+---
+
 ## v0.2.0 (2026-08-21)
 
 First public release — full application from project bootstrap through

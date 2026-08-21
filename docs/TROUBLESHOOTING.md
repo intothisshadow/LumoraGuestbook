@@ -118,12 +118,14 @@ name, fix it by hand — edit `config/config.php` and change the
 `session_name` line to something unique to that install, e.g.:
 
 ```php
-'session_name' => 'LGB_SESSION_' . substr(hash('crc32b', $anythingUniqueToThisInstall), 0, 8),
+'session_name' => 'LGB_SESSION_' . substr(hash('crc32b', 'myproductionguestbook'), 0, 8),
 ```
 
-or just any distinct literal string per install (`'LGB_SESSION_PROD'` vs.
-`'LGB_SESSION_DEMO'`, say) — the exact value doesn't matter, only that
-every install on the same domain has a different one. Do this for **every**
+replacing `'myproductionguestbook'` with your own string — any text that's
+distinct to this install — or just any distinct literal string per install
+(`'LGB_SESSION_PROD'` vs. `'LGB_SESSION_DEMO'`, say) — the exact value
+doesn't matter, only that every install on the same domain has a different
+one. Do this for **every**
 install sharing the domain, not just one (two installs both still on the
 old literal `'LGB_SESSION'` will still collide with each other even after
 fixing a third). Every admin currently logged into that install will be
@@ -150,14 +152,27 @@ outbound mail (`mail()`) is functional on the host and the account already
 has an email set (Admin → My Account, or upgraded from before the email
 column existed).
 
-If outbound mail doesn't work on your host, fall back to a manual SQL
-`UPDATE`:
+If outbound mail doesn't work on your host — the common case on local
+dev — upload `reset-password.php` (it ships in the guestbook root
+alongside `index.php`) via FTP or your hosting file manager if it isn't
+there already, then open it directly in a browser: no login needed. Pick
+the admin account from the list, set a new password, and it takes effect
+immediately — no email or SSH/terminal access needed. Reaching this file
+at all is the only "authentication" it has (same trust model as
+`install/index.php`), so it deletes itself after a successful reset; if
+it can't (e.g. the file's owner doesn't match the web server's user),
+delete it manually right away.
+
+If even FTP/file-manager access isn't available, fall back to a manual
+SQL `UPDATE`:
 
 ```sql
 UPDATE lgb_admins SET password_hash = '<new hash>' WHERE username = 'yourusername';
 ```
 
 Generate `<new hash>` with `php -r "echo password_hash('newpassword', PASSWORD_DEFAULT);"`.
+This bypasses the reset-token flow entirely, so unlike the two options
+above it doesn't expire or require the account to have an email set.
 
 ## Entries aren't appearing after signing
 

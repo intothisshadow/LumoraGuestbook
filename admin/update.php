@@ -186,7 +186,10 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
                 Published <?php echo h($release['published_at']); ?>
                 — <a href="<?php echo h($release['html_url']); ?>" target="_blank" rel="noopener noreferrer">View on GitHub &#8599;</a>
             </p>
-            <div class="lgba-release-notes"><?php echo $release['notes_html']; ?></div>
+            <details class="lgba-release-notes-toggle">
+                <summary>Release Notes</summary>
+                <div class="lgba-release-notes"><?php echo $release['notes_html']; ?></div>
+            </details>
         </div>
 
         <?php if ($status['error'] !== null): ?>

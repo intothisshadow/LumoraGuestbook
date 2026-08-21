@@ -21,12 +21,25 @@ declare(strict_types=1);
 use LumoraGuestbook\Services\AuthService;
 use LumoraGuestbook\Services\EntryService;
 use LumoraGuestbook\Services\GuestbookConfig;
+use LumoraGuestbook\Services\InstallPingService;
 use LumoraGuestbook\Services\UpdateService;
 
 function admin_header(string $title, string $activeNav): void
 {
     $admin = AuthService::currentAdmin();
     $pendingCount = EntryService::countPendingApproval();
+
+    // Opt-in anonymous install ping (TODO.md LGB-032) — a cheap no-op on
+    // every call unless the feature is enabled AND the ~monthly interval
+    // has elapsed; see InstallPingService's class docblock. Wrapped
+    // defensively even though the service already fails silently
+    // internally, so a future change there can never turn into a broken
+    // admin panel.
+    try {
+        InstallPingService::maybeSendPing();
+    } catch (\Throwable) {
+        // Never let this affect the admin page render.
+    }
 
     // check() only does a live GitHub request when the cache is actually
     // stale (governed by the update_check_frequency setting) — gating the
@@ -69,6 +82,7 @@ function admin_header(string $title, string $activeNav): void
     <main class="lgba-main">
     <h1><?php echo h($title); ?></h1>
     <?php admin_installer_warning(); ?>
+    <?php admin_reset_script_warning(); ?>
     <?php
 }
 
@@ -91,6 +105,34 @@ function admin_installer_warning(): void
         security risk — anyone who finds it could attempt to reinstall or
         reconfigure your guestbook.
         <a href="../install/">Go to the installer to remove it</a>.
+    </div>
+    <?php
+}
+
+/**
+ * Same reasoning as admin_installer_warning() — reset-password.php
+ * (LGB_ROOT, an unauthenticated emergency password reset, see that
+ * file's own docblock) is meant to be deleted right after use, and
+ * self-deletes when it can. This is the fallback for when it can't (file
+ * ownership doesn't match the web server user — the reset page shows a
+ * warning about that at the time) or an admin uploaded it and never
+ * ended up needing it. Offers a one-click delete here rather than
+ * telling the admin to go do it over FTP: unlike install/'s own
+ * unauthenticated confirmation link, this one can safely require login,
+ * since an admin account already exists by the time anyone sees this
+ * page at all.
+ */
+function admin_reset_script_warning(): void
+{
+    if (!is_file(LGB_ROOT . '/reset-password.php')) {
+        return;
+    }
+    ?>
+    <div class="lgba-alert lgba-alert-warning">
+        <code>reset-password.php</code> is still present in the guestbook
+        root. It resets an admin password with no login required, so it's a
+        security risk to leave in place once you're done with it.
+        <a href="delete-reset-script.php?csrf_token=<?php echo h(lgb_csrf_token()); ?>">Delete it now</a>.
     </div>
     <?php
 }

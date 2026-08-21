@@ -33,6 +33,8 @@ and the whole thing can be completely reskinned without touching PHP.
 ```
 LumoraGuestbook/
 ├── index.php              Public guestbook (list + sign form)
+├── reset-password.php      Emergency admin password reset (no login needed,
+│                            deletes itself after use — see docs/TROUBLESHOOTING.md)
 ├── bootstrap.php           Loaded by every public entry point
 ├── core-paths.php          Filesystem/URL path constants
 ├── version.php
@@ -43,7 +45,8 @@ LumoraGuestbook/
 │   ├── db/
 │   │   └── GuestbookDB.php PDO connection + prepared-statement helpers
 │   └── services/            EntryService, SpamService, AuthService,
-│                            GuestbookConfig, ThemeRenderer
+│                            GuestbookConfig, ThemeRenderer,
+│                            InstallPingService
 ├── install/                 Installer wizard (deletes itself when finished)
 ├── admin/                   Admin login, moderation, settings, self-update
 │   ├── update.php           Check GitHub for updates, install via GitHub or a manual ZIP
@@ -105,6 +108,54 @@ in its `version.php` (e.g. `'min_php' => '8.2.0'`). If the server's PHP
 version doesn't meet it, the update stops automatically before any
 application files are replaced.
 
+## Privacy: Anonymous Install Ping
+
+Lumora Guestbook includes an opt-in, off-by-default mechanism to anonymously
+count active installs. This provides the developer with a rough,
+privacy-respecting understanding of real-world adoption, including which
+PHP versions are still in active use — useful for deciding when support for
+an older PHP version can be safely phased out.
+
+- **Off by default.** Nothing is ever sent unless you explicitly enable
+  **Anonymous install ping** in Admin → Settings → Privacy.
+- **What is sent, and nothing else:**
+  - A randomly generated install ID, created the first time the feature is
+    enabled. It has no relationship to your domain, guestbook entries,
+    admin account, or any other data — there is no way to trace it back to
+    your specific site from the ping alone.
+  - Your installed Lumora Guestbook version.
+  - Your PHP version.
+- **What is never sent:** your domain or site title, admin email, entry
+  content, visitor data, or anything else.
+- **Cadence.** The ping fires once immediately when you enable the
+  feature, then at most roughly once a month afterward. It never fires on
+  every page load.
+- **Independence from the update checker.** This uses a completely
+  separate request from the version-update check described above
+  (`UpdateService`) — enabling or disabling one never affects the other.
+- **Failure handling.** If the request fails for any reason (network
+  issue, unreachable endpoint, etc.), it fails silently. It never shows an
+  error and never blocks any admin action.
+- **Disabling it** at any time in Admin → Settings simply stops all future
+  pings; the previously generated install ID is left in place (but unused)
+  so re-enabling later doesn't change your install's identifier.
+
 ## License
 
-GPL-3.0-or-later. See `LICENSE.md`.
+Lumora Guestbook is free software, released under the **GNU General Public License v3.0 only** (`GPL-3.0-only`).
+
+### Your rights
+
+- **Use** — run Lumora Guestbook for any purpose.
+- **Study** — read and learn from the source code.
+- **Share** — redistribute copies to others.
+- **Modify** — adapt the code to suit your needs.
+
+### Your obligations when distributing
+
+- Provide the complete corresponding source code (or a written offer to do so).
+- Preserve all existing copyright notices and license headers.
+- Distribute any modified versions under the same GPL-3.0 terms.
+- Include a copy of the `LICENSE` file with every distribution.
+
+The full license text is in the [`LICENSE.md`](LICENSE.md) file at the root of the repository, and online at <https://www.gnu.org/licenses/gpl-3.0.html>.

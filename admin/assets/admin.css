@@ -364,9 +364,66 @@ button, .lgba-button, .lgba-button-danger {
   margin-bottom: .75rem;
 }
 
-.lgba-release-notes { margin-top: .75rem; font-size: .9rem; }
+.lgba-release-notes-toggle { margin-top: .75rem; }
+.lgba-release-notes-toggle summary { cursor: pointer; font-weight: 600; }
+.lgba-release-notes-toggle summary:hover { color: var(--lgba-accent); }
+
+/* Capped and independently scrollable so a long release (this project's
+   own v0.2.0 notes are a good example) can't push the rest of the Updates
+   page — Update Settings, System Status, Update History — far down the
+   page just to make room for notes an admin usually only skims once. */
+.lgba-release-notes {
+  margin-top: .5rem;
+  font-size: .9rem;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: .75rem;
+  border: 1px solid var(--lgba-border);
+  border-radius: .375rem;
+  /* Same surface as the enclosing .lgba-release-card, not --lgba-bg — a
+     nested <pre> block (below) uses --lgba-bg specifically so it stands
+     out against its surroundings, which only works if this box isn't
+     already that same color. */
+  background: var(--lgba-surface);
+}
 .lgba-release-notes p { margin: 0 0 .6rem; }
-.lgba-release-notes ul { margin: 0 0 .6rem; padding-left: 1.2rem; }
+.lgba-release-notes ul, .lgba-release-notes ol { margin: 0 0 .6rem; padding-left: 1.2rem; }
+.lgba-release-notes ul ul, .lgba-release-notes ul ol,
+.lgba-release-notes ol ul, .lgba-release-notes ol ol { margin: .2rem 0 0; }
+.lgba-release-notes li { margin-bottom: .2rem; }
+.lgba-release-notes h1, .lgba-release-notes h2, .lgba-release-notes h3,
+.lgba-release-notes h4, .lgba-release-notes h5, .lgba-release-notes h6 {
+  margin: 1rem 0 .5rem;
+  line-height: 1.3;
+}
+.lgba-release-notes h1:first-child, .lgba-release-notes h2:first-child,
+.lgba-release-notes h3:first-child, .lgba-release-notes h4:first-child,
+.lgba-release-notes h5:first-child, .lgba-release-notes h6:first-child {
+  margin-top: 0;
+}
+.lgba-release-notes h1 { font-size: 1.3em; }
+.lgba-release-notes h2 { font-size: 1.15em; }
+.lgba-release-notes h3 { font-size: 1.05em; }
+.lgba-release-notes h4, .lgba-release-notes h5, .lgba-release-notes h6 { font-size: 1em; }
+.lgba-release-notes hr {
+  border: none;
+  border-top: 1px solid var(--lgba-border);
+  margin: 1rem 0;
+}
+.lgba-release-notes pre {
+  background: var(--lgba-bg);
+  border: 1px solid var(--lgba-border);
+  border-radius: .375rem;
+  padding: .6rem .75rem;
+  margin: 0 0 .6rem;
+  overflow-x: auto;
+}
+.lgba-release-notes pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: .85em;
+}
 .lgba-release-notes code {
   background: var(--lgba-bg);
   padding: .1rem .3rem;

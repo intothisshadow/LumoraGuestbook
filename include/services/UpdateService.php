@@ -277,58 +277,205 @@ final class UpdateService
     }
 
     /**
-     * Minimal, deliberately conservative Markdown → HTML for release
-     * notes. Escapes the entire input first, then re-introduces a small
-     * fixed set of formatting patterns — this order matters: it means
-     * nothing in the release notes (which come from GitHub, not a fully
-     * trusted source from this app's point of view) can ever inject raw
-     * HTML, only the specific safe patterns handled below.
+     * Applies inline formatting (links, bold, italics, inline code) to a
+     * single already-escaped line or heading/list-item fragment. Order
+     * matters: links before emphasis (so link text isn't mistaken for
+     * emphasis markers), bold before italics (so "**x**" isn't read as a
+     * stray italic marker plus leftover asterisks), inline code last (so
+     * code spans aren't further mangled by the emphasis passes).
+     */
+    private static function renderInline(string $text): string
+    {
+        // Links: [text](https://...) — scheme restricted to http(s).
+        $text = preg_replace(
+            '/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/',
+            '<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>',
+            $text
+        ) ?? $text;
+
+        $text = preg_replace('/\*\*([^*]+)\*\*/', '<strong>$1</strong>', $text) ?? $text;
+        $text = preg_replace('/(?<!\*)\*([^*]+)\*(?!\*)/', '<em>$1</em>', $text) ?? $text;
+        $text = preg_replace('/`([^`]+)`/', '<code>$1</code>', $text) ?? $text;
+
+        return $text;
+    }
+
+    /**
+     * Renders a flat, indentation-ordered run of list items (bullet and/or
+     * numbered, possibly mixed) into properly nested `<ul>`/`<ol>` markup.
+     * Deeper indentation opens a nested list inside the current `<li>`;
+     * returning to a shallower indentation, or switching bullet/numbered
+     * at the same indentation, closes back out to the matching level.
+     *
+     * @param list<array{indent: int, type: 'ol'|'ul', text: string}> $items
+     */
+    private static function renderListItems(array $items): string
+    {
+        $html = '';
+        /** @var list<array{indent: int, type: 'ol'|'ul'}> $stack */
+        $stack = [];
+
+        foreach ($items as $item) {
+            $indent = $item['indent'];
+            $type = $item['type'];
+            $text = self::renderInline($item['text']);
+
+            if ($stack === []) {
+                $stack[] = ['indent' => $indent, 'type' => $type];
+                $html .= "<$type><li>" . $text;
+                continue;
+            }
+
+            $top = $stack[count($stack) - 1];
+
+            if ($indent > $top['indent']) {
+                $stack[] = ['indent' => $indent, 'type' => $type];
+                $html .= "<$type><li>" . $text;
+                continue;
+            }
+
+            if ($indent === $top['indent']) {
+                if ($type !== $top['type']) {
+                    array_pop($stack);
+                    $html .= "</li></{$top['type']}>";
+                    $stack[] = ['indent' => $indent, 'type' => $type];
+                    $html .= "<$type><li>" . $text;
+                } else {
+                    $html .= '</li><li>' . $text;
+                }
+                continue;
+            }
+
+            // Dedent: close nested lists until we're back at this
+            // indentation level (or as close as was ever opened).
+            while ($stack !== [] && $indent < $stack[count($stack) - 1]['indent']) {
+                $closed = array_pop($stack);
+                $html .= "</li></{$closed['type']}>";
+            }
+
+            $top = $stack[count($stack) - 1] ?? null;
+            if ($top !== null && $top['indent'] === $indent && $top['type'] === $type) {
+                $html .= '</li><li>' . $text;
+            } else {
+                if ($stack !== []) {
+                    $closed = array_pop($stack);
+                    $html .= "</li></{$closed['type']}>";
+                }
+                $stack[] = ['indent' => $indent, 'type' => $type];
+                $html .= "<$type><li>" . $text;
+            }
+        }
+
+        while ($stack !== []) {
+            $closed = array_pop($stack);
+            $html .= "</li></{$closed['type']}>";
+        }
+
+        return $html;
+    }
+
+    /**
+     * Deliberately conservative Markdown-subset → HTML for release notes.
+     * Escapes the entire input first, then re-introduces only a small
+     * fixed set of block- and inline-level patterns — this order matters:
+     * it means nothing in the release notes (which come from GitHub, not
+     * a fully trusted source from this app's point of view) can ever
+     * inject raw HTML, only the specific safe patterns handled below.
+     *
+     * Supported: headings (`#` through `######`), horizontal rules
+     * (`---`/`***`/`___`), fenced code blocks (```), numbered and bullet
+     * lists (nested by indentation, may be mixed), paragraphs, and the
+     * inline formatting handled by renderInline() (links, bold, italics,
+     * inline code).
      */
     public static function renderNotes(string $markdown): string
     {
         $escaped = h($markdown);
-
-        // Links: [text](https://...) — scheme restricted to http(s).
-        $escaped = preg_replace(
-            '/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/',
-            '<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>',
-            $escaped
-        ) ?? $escaped;
-
-        // Bold, then inline code.
-        $escaped = preg_replace('/\*\*([^*]+)\*\*/', '<strong>$1</strong>', $escaped) ?? $escaped;
-        $escaped = preg_replace('/`([^`]+)`/', '<code>$1</code>', $escaped) ?? $escaped;
-
-        // Lines starting with "- " or "* " become a <ul>, contiguous runs grouped.
         $lines = explode("\n", $escaped);
+
         $html = '';
-        $inList = false;
+        /** @var list<array{indent: int, type: 'ol'|'ul', text: string}> $pendingList */
+        $pendingList = [];
+        $inCodeBlock = false;
+        /** @var list<string> $codeBuffer */
+        $codeBuffer = [];
 
         foreach ($lines as $line) {
-            $trimmed = ltrim($line);
-            $isBullet = str_starts_with($trimmed, '- ') || str_starts_with($trimmed, '* ');
-
-            if ($isBullet) {
-                if (!$inList) {
-                    $html .= '<ul>';
-                    $inList = true;
+            if (preg_match('/^\s*```/', $line) === 1) {
+                if (!$inCodeBlock) {
+                    if ($pendingList !== []) {
+                        $html .= self::renderListItems($pendingList);
+                        $pendingList = [];
+                    }
+                    $inCodeBlock = true;
+                    $codeBuffer = [];
+                } else {
+                    $html .= '<pre><code>' . implode("\n", $codeBuffer) . '</code></pre>';
+                    $inCodeBlock = false;
                 }
-                $html .= '<li>' . substr($trimmed, 2) . '</li>';
                 continue;
             }
 
-            if ($inList) {
-                $html .= '</ul>';
-                $inList = false;
+            if ($inCodeBlock) {
+                $codeBuffer[] = $line;
+                continue;
             }
 
-            if (trim($line) !== '') {
-                $html .= '<p>' . $line . '</p>';
+            $trimmed = trim($line);
+
+            if ($trimmed === '') {
+                if ($pendingList !== []) {
+                    $html .= self::renderListItems($pendingList);
+                    $pendingList = [];
+                }
+                continue;
             }
+
+            if (preg_match('/^(-{3,}|\*{3,}|_{3,})$/', $trimmed) === 1) {
+                if ($pendingList !== []) {
+                    $html .= self::renderListItems($pendingList);
+                    $pendingList = [];
+                }
+                $html .= '<hr>';
+                continue;
+            }
+
+            if (preg_match('/^(#{1,6})\s+(.*)$/', $trimmed, $m) === 1) {
+                if ($pendingList !== []) {
+                    $html .= self::renderListItems($pendingList);
+                    $pendingList = [];
+                }
+                $level = strlen($m[1]);
+                $html .= "<h{$level}>" . self::renderInline($m[2]) . "</h{$level}>";
+                continue;
+            }
+
+            if (preg_match('/^(\s*)\d+\.\s+(.*)$/', $line, $m) === 1) {
+                $pendingList[] = ['indent' => strlen($m[1]), 'type' => 'ol', 'text' => $m[2]];
+                continue;
+            }
+
+            if (preg_match('/^(\s*)[-*]\s+(.*)$/', $line, $m) === 1) {
+                $pendingList[] = ['indent' => strlen($m[1]), 'type' => 'ul', 'text' => $m[2]];
+                continue;
+            }
+
+            if ($pendingList !== []) {
+                $html .= self::renderListItems($pendingList);
+                $pendingList = [];
+            }
+
+            $html .= '<p>' . self::renderInline($line) . '</p>';
         }
 
-        if ($inList) {
-            $html .= '</ul>';
+        if ($inCodeBlock) {
+            // Unclosed fence — flush what we have as a code block anyway
+            // rather than silently dropping it.
+            $html .= '<pre><code>' . implode("\n", $codeBuffer) . '</code></pre>';
+        }
+
+        if ($pendingList !== []) {
+            $html .= self::renderListItems($pendingList);
         }
 
         return $html;

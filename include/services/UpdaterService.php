@@ -1003,6 +1003,20 @@ final class UpdaterService
             self::removeDirectory(LGB_INSTALL_DIR);
         }
 
+        // Same reasoning, for the same reason, as install/ above:
+        // reset-password.php ships in every release and reappears here
+        // after replace() copies it back onto LGB_ROOT even if this admin
+        // had already deleted their own copy (used or not) — leaving an
+        // unauthenticated emergency reset script sitting on the server
+        // after every single update would defeat the point of deleting it
+        // in the first place. See admin_reset_script_warning() for the
+        // (rare) case a running update didn't just handle this — e.g. an
+        // update applied by some path other than UpdaterService.
+        $resetScriptPath = LGB_ROOT . '/reset-password.php';
+        if (is_file($resetScriptPath)) {
+            unlink($resetScriptPath);
+        }
+
         self::recordHistory($lock['version'], true, 'Updated successfully.');
         self::releaseLock();
 
