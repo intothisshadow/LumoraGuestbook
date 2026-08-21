@@ -192,16 +192,18 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
         <?php if ($status['error'] !== null): ?>
             <div class="lgba-alert lgba-alert-warning">Last check failed, showing cached data: <?php echo h($status['error']); ?></div>
         <?php endif; ?>
+    <?php endif; ?>
 
-        <p class="lgba-meta">
-            Last checked: <?php echo $status['checked_at'] > 0 ? h(date('Y-m-d H:i:s', $status['checked_at'])) . ' UTC' : 'never'; ?>
-            <button type="button" id="lgba-update-check-btn">Check for Updates Now</button>
-            <?php if ($isOwner && $release['download_url'] !== null && $lock === null): ?>
-                <button type="button" id="lgba-redownload-btn">Re-download Release</button>
-            <?php endif; ?>
-        </p>
-        <div id="lgba-redownload-result" class="lgba-alert" hidden></div>
+    <p class="lgba-meta">
+        Last checked: <?php echo $status['checked_at'] > 0 ? h(date('Y-m-d H:i:s', $status['checked_at'])) . ' UTC' : 'never'; ?>
+        <button type="button" id="lgba-update-check-btn">Check for Updates Now</button>
+        <?php if ($isOwner && $status['release'] !== null && $status['release']['download_url'] !== null && $lock === null): ?>
+            <button type="button" id="lgba-redownload-btn">Re-download Release</button>
+        <?php endif; ?>
+    </p>
+    <div id="lgba-redownload-result" class="lgba-alert" hidden></div>
 
+    <?php if ($status['release'] !== null): ?>
         <?php if ($status['update_available'] && !$isOwner): ?>
             <p class="lgba-hint">An update is available. Only the owner account can install it.</p>
         <?php elseif ($status['update_available'] && $isOwner && $lock === null): ?>

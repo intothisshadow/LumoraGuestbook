@@ -105,6 +105,14 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ### Fixed
 
+- Updates page: the "Check for Updates Now" button only existed inside
+  the branch of `admin/update.php` that required a cached release to
+  already exist — a failed check with no prior successful one (e.g. a
+  misconfigured repository returning a GitHub 404) left the error message
+  showing with no way to retry from the UI at all. The button now always
+  renders regardless of check status; "Re-download Release" and the
+  Update-via-GitHub panel still only appear once real release data
+  exists.
 - Two independent installs on the same domain (e.g. a production site and
   a `/demo/` install) silently signed each other out (LGB-028): the
   session cookie name was config-driven in principle but every install's
