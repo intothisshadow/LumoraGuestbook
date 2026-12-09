@@ -53,11 +53,28 @@ final class ThemeRenderer
         ]);
     }
 
+    /**
+     * Template path for a theme folder name, or null when the name is not a
+     * plain folder name. The slug comes from a stored setting.
+     *
+     * @psalm-taint-escape file
+     * @psalm-taint-escape ssrf
+     * @psalm-taint-escape url_path
+     */
+    private static function themeTemplatePath(string $themeSlug): ?string
+    {
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._\-]*$/D', $themeSlug) !== 1 || str_contains($themeSlug, '..')) {
+            return null;
+        }
+
+        return LGB_THEMES_DIR . '/' . $themeSlug . '/template.html';
+    }
+
     private static function loadTemplate(string $themeSlug): string
     {
-        $path = LGB_THEMES_DIR . '/' . basename($themeSlug) . '/template.html';
+        $path = self::themeTemplatePath($themeSlug);
 
-        if (!is_file($path)) {
+        if ($path === null || !is_file($path)) {
             throw new RuntimeException("Theme template not found: $themeSlug");
         }
 
@@ -203,16 +220,17 @@ final class ThemeRenderer
         $html .= '<header class="lum-entry-header">';
         $html .= '<span class="lum-entry-name">' . h($entry['name']) . '</span>';
 
-        // lgb_is_safe_http_url() (not just h()) gates the href — index.php
-        // already rejects a non-http(s) website at submission time, but an
-        // entry stored before that check existed could still have one, and
-        // h() alone has nothing to escape in a scheme-based XSS payload
-        // like "javascript://%0aalert(1)". Falls back to plain (still
-        // escaped) text rather than silently dropping the value.
+        // lgb_http_url() (not just h()) gates the href — index.php already
+        // rejects a non-http(s) website at submission time, but an entry
+        // stored before that check existed could still have one, and h()
+        // alone has nothing to escape in a scheme-based XSS payload like
+        // "javascript://%0aalert(1)". Falls back to plain (still escaped)
+        // text rather than silently dropping the value.
         if (!empty($entry['website'])) {
-            if (lgb_is_safe_http_url($entry['website'])) {
+            $websiteUrl = lgb_http_url($entry['website']);
+            if ($websiteUrl !== '') {
                 $target = $newWindow ? ' target="_blank" rel="nofollow noopener"' : ' rel="nofollow"';
-                $html .= ' <a class="lum-entry-website" href="' . h($entry['website']) . '"' . $target . '>' . h($entry['website']) . '</a>';
+                $html .= ' <a class="lum-entry-website" href="' . h($websiteUrl) . '"' . $target . '>' . h($websiteUrl) . '</a>';
             } else {
                 $html .= ' <span class="lum-entry-website">' . h($entry['website']) . '</span>';
             }

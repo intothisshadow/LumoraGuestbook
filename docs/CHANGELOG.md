@@ -11,6 +11,14 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 - The request's `Host` header is now validated before it is used in the notification emails' `From:` address or in the pre-install redirect. Anything other than a plain hostname (with optional port) falls back to `localhost`.
 
+- The update system now validates everything it takes from settings and from GitHub before use: the repository name, the access token, release download URLs (https on GitHub hosts only), archive file names and version numbers. A malicious release can no longer write outside `storage/updates/`, and the cached release record is re-checked when it is read.
+- Backup downloads and deletes now require the file to sit directly inside the backups folder; a sibling folder sharing the name prefix no longer passes.
+- Notification email headers (`From`, `To`, `Subject`) have line breaks and control characters removed.
+- A stored base URL or entry website that is not an http(s) URL is ignored instead of being used in links.
+- The redirects after sign-up and to the installer are relative, so they no longer depend on the `Host` header.
+- The theme setting is checked to be a plain folder name before the template is loaded.
+- Admin update responses escape `<`, `>`, `&` and quotes inside their JSON and send `X-Content-Type-Options: nosniff`.
+
 ### Changed
 
 - Supported PHP range widened to include PHP 8.5, alongside the existing 8.2–8.4 support. PHP 8.2 remains the primary development target.

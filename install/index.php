@@ -46,7 +46,7 @@ if (isset($_GET['finish']) && $_GET['finish'] === '1') {
     }
 
     deleteInstallerDirectory();
-    lgb_redirect(lgb_detect_base_url() . '../index.php');
+    lgb_redirect('../index.php');
 }
 
 if (is_file(LGB_CONFIG_FILE)) {

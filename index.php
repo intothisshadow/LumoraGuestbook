@@ -24,7 +24,8 @@ require_once __DIR__ . '/include/functions.php';
 // exist and would otherwise just echo a plain "not installed" message) so
 // a visitor lands on the installer instead of a dead end.
 if (!lgb_is_installed()) {
-    lgb_redirect(lgb_detect_base_url() . 'install/');
+    // Relative, so the Host header never decides where the visitor lands.
+    lgb_redirect('install/');
 }
 
 require_once __DIR__ . '/bootstrap.php';
@@ -63,8 +64,6 @@ echo ThemeRenderer::page($siteTitle, $content);
  */
 function handleSignSubmission(): void
 {
-    $redirectBase = lgb_base_url() . 'index.php';
-
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         renderSignError(['Your session expired. Please go back and try again.']);
         return;
@@ -141,7 +140,8 @@ function handleSignSubmission(): void
 
     $_SESSION['lgb_signed'] = true;
 
-    lgb_redirect($redirectBase . '?signed=1');
+    // The sign form posts to index.php, so this resolves back to the same page.
+    lgb_redirect('index.php?signed=1');
 }
 
 /**

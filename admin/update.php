@@ -188,7 +188,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
             </p>
             <details class="lgba-release-notes-toggle">
                 <summary>Release Notes</summary>
-                <div class="lgba-release-notes"><?php echo $release['notes_html']; ?></div>
+                <div class="lgba-release-notes"><?php echo UpdateService::renderNotes($release['notes']); ?></div>
             </details>
         </div>
 

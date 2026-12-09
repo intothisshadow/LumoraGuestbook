@@ -23,17 +23,18 @@ use LumoraGuestbook\Services\AuthService;
 use LumoraGuestbook\Services\UpdateService;
 
 header('Content-Type: application/json');
+header('X-Content-Type-Options: nosniff');
 
 if (!AuthService::isLoggedIn()) {
     http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Not logged in.']);
+    echo lgb_json_encode(['success' => false, 'message' => 'Not logged in.']);
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Invalid request.']);
+    echo lgb_json_encode(['success' => false, 'message' => 'Invalid request.']);
     exit;
 }
 
-echo json_encode(['success' => true, 'status' => UpdateService::check(true)]);
+echo lgb_json_encode(['success' => true, 'status' => UpdateService::check(true)]);

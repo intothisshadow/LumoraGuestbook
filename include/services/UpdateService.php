@@ -64,8 +64,7 @@ final class UpdateService
                 if (isset($decoded['error'])) {
                     $error = (string) $decoded['error'];
                 } elseif (isset($decoded['release']) && is_array($decoded['release'])) {
-                    /** @var array{version: string, name: string, notes: string, notes_html: string, published_at: string, prerelease: bool, html_url: string, download_url: string|null, download_name: string|null, sha256_url: string|null, min_php: string|null} $release */
-                    $release = $decoded['release'];
+                    $release = self::validatedRelease($decoded['release']);
                 }
             }
         }
@@ -79,6 +78,41 @@ final class UpdateService
             'error' => $error,
             'release' => $release,
             'update_available' => $release !== null && version_compare($release['version'], LGB_VERSION, '>'),
+        ];
+    }
+
+    /**
+     * Rebuilds a cached release record field by field. The cache lives in
+     * the settings table, so what comes out of it is checked again before
+     * the rest of the updater uses it for URLs, file names or output.
+     *
+     * @param array<mixed> $raw
+     * @return array{version: string, name: string, notes: string, notes_html: string, published_at: string, prerelease: bool, html_url: string, download_url: string|null, download_name: string|null, sha256_url: string|null, min_php: string|null}|null
+     */
+    private static function validatedRelease(array $raw): ?array
+    {
+        $version = UpdateInputGuard::version((string) ($raw['version'] ?? ''));
+        if ($version === null) {
+            return null;
+        }
+
+        $downloadUrl = UpdateInputGuard::githubUrl((string) ($raw['download_url'] ?? ''));
+        $downloadName = UpdateInputGuard::archiveName((string) ($raw['download_name'] ?? ''));
+        $sha256Url = UpdateInputGuard::githubUrl((string) ($raw['sha256_url'] ?? ''));
+        $notes = (string) ($raw['notes'] ?? '');
+
+        return [
+            'version' => $version,
+            'name' => (string) ($raw['name'] ?? $version),
+            'notes' => $notes,
+            'notes_html' => self::renderNotes($notes),
+            'published_at' => (string) ($raw['published_at'] ?? ''),
+            'prerelease' => (bool) ($raw['prerelease'] ?? false),
+            'html_url' => UpdateInputGuard::githubUrl((string) ($raw['html_url'] ?? '')) ?? '',
+            'download_url' => $downloadName !== null ? $downloadUrl : null,
+            'download_name' => $downloadUrl !== null ? $downloadName : null,
+            'sha256_url' => $sha256Url,
+            'min_php' => isset($raw['min_php']) ? (string) $raw['min_php'] : null,
         ];
     }
 
@@ -139,6 +173,12 @@ final class UpdateService
      */
     private static function fetchLatestRelease(string $repo, string $channel, string $token): array
     {
+        $repo = UpdateInputGuard::repo($repo)
+            ?? throw new \RuntimeException('The configured update repository must be in the form owner/repo.');
+        $token = $token === ''
+            ? ''
+            : (UpdateInputGuard::token($token) ?? throw new \RuntimeException('The configured GitHub token contains unexpected characters.'));
+
         $url = $channel === 'prerelease'
             ? "https://api.github.com/repos/$repo/releases"
             : "https://api.github.com/repos/$repo/releases/latest";
@@ -164,7 +204,8 @@ final class UpdateService
             throw new \RuntimeException('Unexpected response from GitHub.');
         }
 
-        $version = ltrim((string) $release['tag_name'], 'vV');
+        $version = UpdateInputGuard::version(ltrim((string) $release['tag_name'], 'vV'))
+            ?? throw new \RuntimeException('The latest release has an unrecognised version number.');
         $notes = (string) ($release['body'] ?? '');
 
         $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
@@ -177,22 +218,28 @@ final class UpdateService
                 continue;
             }
             $name = (string) $asset['name'];
+            $assetUrl = UpdateInputGuard::githubUrl((string) $asset['browser_download_url']);
 
-            if (str_ends_with($name, '.zip') && $downloadUrl === null) {
-                $downloadUrl = (string) $asset['browser_download_url'];
-                $downloadName = $name;
+            if ($assetUrl === null) {
+                continue;
+            }
+
+            $safeName = UpdateInputGuard::archiveName($name);
+            if ($safeName !== null && $downloadUrl === null) {
+                $downloadUrl = $assetUrl;
+                $downloadName = $safeName;
             }
 
             if ($name === 'sha256sums.txt' || str_ends_with($name, '.sha256')) {
-                $sha256Url = (string) $asset['browser_download_url'];
+                $sha256Url = $assetUrl;
             }
         }
 
         // No curated ZIP asset attached to the release — fall back to
         // GitHub's own generated source archive.
         if ($downloadUrl === null && isset($release['zipball_url'])) {
-            $downloadUrl = (string) $release['zipball_url'];
-            $downloadName = "LumoraGuestbook-$version.zip";
+            $downloadUrl = UpdateInputGuard::githubUrl((string) $release['zipball_url']);
+            $downloadName = $downloadUrl !== null ? UpdateInputGuard::archiveName("LumoraGuestbook-$version.zip") : null;
         }
 
         return [
@@ -202,7 +249,7 @@ final class UpdateService
             'notes_html' => self::renderNotes($notes),
             'published_at' => (string) ($release['published_at'] ?? ''),
             'prerelease' => (bool) ($release['prerelease'] ?? false),
-            'html_url' => (string) ($release['html_url'] ?? ''),
+            'html_url' => UpdateInputGuard::githubUrl((string) ($release['html_url'] ?? '')) ?? '',
             'download_url' => $downloadUrl,
             'download_name' => $downloadName,
             'sha256_url' => $sha256Url,
@@ -387,6 +434,9 @@ final class UpdateService
      * lists (nested by indentation, may be mixed), paragraphs, and the
      * inline formatting handled by renderInline() (links, bold, italics,
      * inline code).
+     *
+     * @psalm-taint-escape html
+     * @psalm-taint-escape has_quotes
      */
     public static function renderNotes(string $markdown): string
     {

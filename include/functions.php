@@ -50,6 +50,21 @@ if (!function_exists('lgb_request_host')) {
     }
 }
 
+if (!function_exists('lgb_json_encode')) {
+    /**
+     * JSON for an application/json response. The HEX flags write "<", ">",
+     * "&" and both quote kinds as \uXXXX escapes, so the body stays inert
+     * even if a browser ever sniffs it as HTML.
+     *
+     * @psalm-taint-escape html
+     * @psalm-taint-escape has_quotes
+     */
+    function lgb_json_encode(mixed $data): string
+    {
+        return json_encode($data, JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+}
+
 if (!function_exists('lgb_redirect')) {
     function lgb_redirect(string $url): never
     {
@@ -206,7 +221,9 @@ if (!function_exists('lgb_base_url')) {
             return $cached;
         }
 
-        $configured = \LumoraGuestbook\Services\GuestbookConfig::get('base_url', '');
+        // A stored value that is not an http(s) URL is ignored rather than
+        // trusted as a link or redirect target.
+        $configured = lgb_http_url(\LumoraGuestbook\Services\GuestbookConfig::get('base_url', ''));
         $cached = $configured !== '' ? rtrim($configured, '/') . '/' : lgb_detect_base_url();
 
         return $cached;
@@ -261,6 +278,33 @@ if (!function_exists('lgb_is_safe_http_url')) {
         $scheme = parse_url($url, PHP_URL_SCHEME);
 
         return is_string($scheme) && in_array(strtolower($scheme), ['http', 'https'], true);
+    }
+}
+
+if (!function_exists('lgb_http_url')) {
+    /**
+     * The URL itself when lgb_is_safe_http_url() accepts it, otherwise an
+     * empty string. Use it where the value is about to become a link or a
+     * redirect target and the caller has no separate "invalid" branch.
+     *
+     * @psalm-taint-escape url_scheme
+     */
+    function lgb_http_url(string $url): string
+    {
+        return lgb_is_safe_http_url($url) ? $url : '';
+    }
+}
+
+if (!function_exists('lgb_header_value')) {
+    /**
+     * Removes CR, LF and other control characters so a value cannot end a
+     * header line and start another.
+     *
+     * @psalm-taint-escape header
+     */
+    function lgb_header_value(string $value): string
+    {
+        return preg_replace('/[\x00-\x1f\x7f]+/', ' ', $value) ?? '';
     }
 }
 
@@ -371,10 +415,12 @@ if (!function_exists('lgb_send_mail')) {
             return false;
         }
 
-        $siteTitle = \LumoraGuestbook\Services\GuestbookConfig::get('site_title', 'Lumora Guestbook');
+        $siteTitle = lgb_header_value(\LumoraGuestbook\Services\GuestbookConfig::get('site_title', 'Lumora Guestbook'));
         $headers = "MIME-Version: 1.0\r\n"
             . "Content-Type: text/plain; charset=UTF-8\r\n"
             . 'From: ' . mb_encode_mimeheader($siteTitle) . ' <no-reply@' . lgb_request_host() . ">\r\n";
+        $to = lgb_header_value($to);
+        $subject = lgb_header_value($subject);
 
         // mail() only emits a warning when the server has no configured
         // MTA at all (e.g. local dev without sendmail/Postfix) — a real

@@ -282,12 +282,10 @@ final class UpdaterService
             'source' => 'github',
             'version' => $release['version'],
             'download_url' => $release['download_url'],
-            // Sanitized via archiveFilename() (same as beginFromUpload()'s
-            // fallback) rather than interpolated raw — $release['version']
-            // ultimately traces back to a GitHub release tag name, which
-            // this app doesn't control and shouldn't trust in a filesystem
-            // path unescaped.
-            'download_name' => $release['download_name'] ?? self::archiveFilename($release['version']),
+            // Both values trace back to GitHub release data, which this app
+            // doesn't control and shouldn't trust in a filesystem path.
+            'download_name' => UpdateInputGuard::archiveName($release['download_name'] ?? '')
+                ?? self::archiveFilename($release['version']),
             'sha256_url' => $release['sha256_url'],
             // Not knowable from GitHub's release metadata alone — populated
             // once stageValidate() has extracted and read the release's own
@@ -397,6 +395,21 @@ final class UpdaterService
         self::releaseLock();
     }
 
+    /**
+     * Path of an archive inside storage/updates/. The name comes from the
+     * lock file or release data, so it is re-validated here.
+     *
+     * @psalm-taint-escape file
+     * @psalm-taint-escape ssrf
+     */
+    private static function archivePath(string $name): string
+    {
+        $safe = UpdateInputGuard::archiveName($name)
+            ?? throw new RuntimeException('The update session holds an invalid archive file name.');
+
+        return LGB_UPDATES_DIR . '/' . $safe;
+    }
+
     private static function archiveFilename(string $version): string
     {
         return 'lumora-guestbook-v' . preg_replace('/[^0-9A-Za-z.\-]/', '', $version) . '.zip';
@@ -473,7 +486,7 @@ final class UpdaterService
         $lock = self::lockOrFail();
         self::ensureStorageDir();
 
-        $path = LGB_UPDATES_DIR . '/' . $lock['download_name'];
+        $path = self::archivePath((string) $lock['download_name']);
 
         if (is_file($path) && filesize($path) > 0) {
             return 'Archive already downloaded, skipping.';
@@ -498,9 +511,9 @@ final class UpdaterService
     private static function stageVerify(): string
     {
         $lock = self::lockOrFail();
-        $path = LGB_UPDATES_DIR . '/' . $lock['download_name'];
+        $path = self::archivePath((string) $lock['download_name']);
 
-        return self::verifyArchive($path, $lock['download_name'], $lock['sha256_url'] ?? null);
+        return self::verifyArchive($path, basename($path), $lock['sha256_url'] ?? null);
     }
 
     /**
@@ -621,8 +634,8 @@ final class UpdaterService
 
         self::ensureStorageDir();
 
-        $fileName = $release['download_name'] ?? ("LumoraGuestbook-v{$release['version']}.zip");
-        $path = LGB_UPDATES_DIR . '/' . $fileName;
+        $path = self::archivePath($release['download_name'] ?? self::archiveFilename($release['version']));
+        $fileName = basename($path);
 
         $started = microtime(true);
 
@@ -768,7 +781,7 @@ final class UpdaterService
     private static function stageExtract(): string
     {
         $lock = self::lockOrFail();
-        $archivePath = LGB_UPDATES_DIR . '/' . $lock['download_name'];
+        $archivePath = self::archivePath((string) $lock['download_name']);
         $extractDir = LGB_UPDATES_DIR . '/extract';
 
         self::removeDirectory($extractDir);
@@ -986,7 +999,7 @@ final class UpdaterService
 
         self::removeDirectory(LGB_UPDATES_DIR . '/extract');
 
-        $archivePath = LGB_UPDATES_DIR . '/' . $lock['download_name'];
+        $archivePath = self::archivePath((string) $lock['download_name']);
         if (is_file($archivePath)) {
             unlink($archivePath);
         }
@@ -1248,30 +1261,29 @@ final class UpdaterService
      */
     public static function deleteFullBackup(string $filename): bool
     {
-        $dir = self::fullBackupsDir();
-        $path = $dir . '/' . basename($filename);
-        $realDir = realpath($dir);
-        $realPath = realpath($path);
+        $realPath = self::fullBackupPath($filename);
 
-        if ($realPath === false || $realDir === false || !str_starts_with($realPath, $realDir)) {
-            return false;
-        }
-
-        return unlink($realPath);
+        return $realPath !== null && unlink($realPath);
     }
 
     /**
-     * Resolves a backup filename to its full path for download, with the
-     * same path-containment validation as deleteFullBackup().
+     * Resolves a backup filename to the real path of an existing file
+     * directly inside the full-backups folder, or null.
+     *
+     * @psalm-taint-escape file
+     * @psalm-taint-escape header
+     * @psalm-taint-escape url_component
+     * @psalm-taint-escape url_path
      */
     public static function fullBackupPath(string $filename): ?string
     {
         $dir = self::fullBackupsDir();
-        $path = $dir . '/' . basename($filename);
         $realDir = realpath($dir);
-        $realPath = realpath($path);
+        $realPath = realpath($dir . '/' . basename($filename));
 
-        if ($realPath === false || $realDir === false || !str_starts_with($realPath, $realDir) || !is_file($realPath)) {
+        // The trailing separator stops a sibling folder that merely shares
+        // the prefix (full-backups-old/) from passing as inside the folder.
+        if ($realPath === false || $realDir === false || !str_starts_with($realPath, $realDir . DIRECTORY_SEPARATOR) || !is_file($realPath)) {
             return null;
         }
 
