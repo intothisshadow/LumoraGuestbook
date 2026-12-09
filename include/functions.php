@@ -28,6 +28,28 @@ if (!function_exists('h')) {
     }
 }
 
+if (!function_exists('lgb_request_host')) {
+    /**
+     * The request's Host header, reduced to a plain hostname[:port] or
+     * "localhost". The header is client-controlled, so it must not reach a
+     * redirect or a mail header unchecked.
+     *
+     * @psalm-taint-escape header
+     * @psalm-taint-escape html
+     * @psalm-taint-escape has_quotes
+     */
+    function lgb_request_host(): string
+    {
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+
+        if (!is_string($host) || preg_match('/^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/', $host) !== 1) {
+            return 'localhost';
+        }
+
+        return $host;
+    }
+}
+
 if (!function_exists('lgb_redirect')) {
     function lgb_redirect(string $url): never
     {
@@ -352,7 +374,7 @@ if (!function_exists('lgb_send_mail')) {
         $siteTitle = \LumoraGuestbook\Services\GuestbookConfig::get('site_title', 'Lumora Guestbook');
         $headers = "MIME-Version: 1.0\r\n"
             . "Content-Type: text/plain; charset=UTF-8\r\n"
-            . 'From: ' . mb_encode_mimeheader($siteTitle) . ' <no-reply@' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ">\r\n";
+            . 'From: ' . mb_encode_mimeheader($siteTitle) . ' <no-reply@' . lgb_request_host() . ">\r\n";
 
         // mail() only emits a warning when the server has no configured
         // MTA at all (e.g. local dev without sendmail/Postfix) — a real

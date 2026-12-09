@@ -5,6 +5,16 @@ theme categories, only the canonical themes (`default`, `classic-fansite`)
 are documented — bespoke reskins under `custom themes/` are not. Test
 infrastructure (`PHP Test Suite/`) is not documented either.
 
+## [Unreleased]
+
+### Security
+
+- The request's `Host` header is now validated before it is used in the notification emails' `From:` address or in the pre-install redirect. Anything other than a plain hostname (with optional port) falls back to `localhost`.
+
+### Changed
+
+- Supported PHP range widened to include PHP 8.5, alongside the existing 8.2–8.4 support. PHP 8.2 remains the primary development target.
+
 ## [0.3.0] — 2026-08-21
 
 ### Added

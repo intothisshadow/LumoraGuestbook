@@ -105,6 +105,7 @@ final class GuestbookDB
 
     /**
      * @param array<int|string, mixed> $params
+     * @psalm-taint-sink sql $sql
      */
     public static function query(string $sql, array $params = []): \PDOStatement
     {
