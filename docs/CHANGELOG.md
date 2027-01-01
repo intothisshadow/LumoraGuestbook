@@ -24,6 +24,7 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 - **PHP 8.3 is now the minimum required version.** PHP 8.2 reached the end of its security support on December 31, 2026 and is no longer tested or supported. On a server still running PHP 8.2, the updater stops before replacing any files; upgrade PHP first, then run the update.
 - Supported PHP versions are now 8.3, 8.4, 8.5, and 8.6.
 - The installer checks the server's PHP version first. On an unsupported version it shows the required and current versions instead of the form, and changes nothing.
+- When the emergency `reset-password.php` can't delete itself, the reason is now written to `storage/logs/error.log`. The page still asks you to delete the file by hand.
 
 ## [0.3.0] — 2026-08-21
 

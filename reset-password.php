@@ -65,7 +65,7 @@ if ($usernames === []) {
 
 $selfDeleted = null;
 if ($success) {
-    $selfDeleted = @unlink(__FILE__);
+    $selfDeleted = unlink(__FILE__);
 }
 
 ?><!DOCTYPE html>
