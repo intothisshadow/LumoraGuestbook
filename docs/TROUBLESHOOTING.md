@@ -132,6 +132,18 @@ fixing a third). Every admin currently logged into that install will be
 signed out the next time they load a page (the session cookie name just
 changed), which is expected.
 
+## Installer says "This server's PHP version is too old"
+
+Lumora Guestbook needs PHP 8.3 or newer. The installer shows the version it
+found and stops before creating any database tables or writing
+`config/config.php`, so there is nothing to clean up.
+
+Most hosts let you switch versions in the control panel (look for "PHP
+version", "Select PHP Version", or "MultiPHP Manager"); otherwise, ask your
+host. Then reload the installer. If it still shows the old version, check
+that you changed it for the right domain or folder: many hosts set it
+separately for each one.
+
 ## Installer says it can't connect to the database
 
 Double-check host, port, database name, username, and password. If your

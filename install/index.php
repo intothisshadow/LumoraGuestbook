@@ -23,6 +23,15 @@ declare(strict_types=1);
  * @since 0.1.0
  */
 
+require_once __DIR__ . '/php-version-check.php';
+
+// Ahead of every other include: a file using newer syntax would be a fatal
+// error on an old server before this page could be shown.
+if (!installerPhpIsSupported(PHP_VERSION, installerMinimumPhp())) {
+    installerUnsupportedPhpPage(PHP_VERSION, installerMinimumPhp());
+    exit;
+}
+
 require_once __DIR__ . '/../core-paths.php';
 require_once __DIR__ . '/../include/functions.php';
 require_once LGB_INCLUDE_DIR . '/db/GuestbookDB.php';
@@ -293,7 +302,7 @@ function installerLayout(string $title, string $body): void
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?php echo h($title); ?> — Lumora Guestbook Installer</title>
+<title><?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?> — Lumora Guestbook Installer</title>
 <link rel="stylesheet" href="install.css">
 </head>
 <body>
@@ -304,6 +313,26 @@ function installerLayout(string $title, string $body): void
 </body>
 </html>
 <?php
+}
+
+/**
+ * Runs before include/functions.php is loaded, so h() is not available here
+ * or in installerLayout().
+ */
+function installerUnsupportedPhpPage(string $current, string $minimum): void
+{
+    ob_start();
+    ?>
+    <div class="lgb-install-errors" role="alert">
+        <p>This server's PHP version is too old to run Lumora Guestbook.</p>
+    </div>
+    <ul>
+        <li>Required: PHP <?php echo htmlspecialchars($minimum, ENT_QUOTES, 'UTF-8'); ?> or newer</li>
+        <li>This server: PHP <?php echo htmlspecialchars($current, ENT_QUOTES, 'UTF-8'); ?></li>
+    </ul>
+    <p>Switch to a newer PHP version in your hosting control panel, or ask your host to do it, then reload this page. Nothing has been installed or changed.</p>
+    <?php
+    installerLayout('PHP Version Not Supported', (string) ob_get_clean());
 }
 
 /**

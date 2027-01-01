@@ -22,6 +22,8 @@ and the whole thing can be completely reskinned without touching PHP.
    and writes `config/config.php`. The Website URL field pre-fills with a
    guess based on the domain you're installing on; edit it if your
    guestbook is hosted somewhere other than the site it belongs to.
+   If the server's PHP version is too old, the installer says so and stops
+   before changing anything.
 4. When the wizard finishes, click **Finish & Remove Installer** — this
    deletes the `install/` directory for you. A leftover installer is a
    security surface on a deployed site, so don't skip this step.

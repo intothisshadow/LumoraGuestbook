@@ -1,5 +1,5 @@
 /*
- * Lumora Guestbook — Installer stylesheet
+ * Lumora Guestbook -- Installer stylesheet
  *
  * Intentionally separate from the theme system (each theme's style.css):
  * the installer wizard is a one-time, admin-only screen that runs before
@@ -126,6 +126,8 @@ button[type="submit"],
 }
 
 .lgb-install-errors ul { margin: 0; padding-left: 1.1rem; }
+
+.lgb-install-errors p { margin: 0; }
 
 .lgb-install-success {
   color: var(--lgb-install-success-text);
