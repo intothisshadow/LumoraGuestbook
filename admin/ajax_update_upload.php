@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 /**
- * AJAX endpoint: manual ZIP upload update path. Validates and stages the
- * uploaded archive, then the client drives the same stage sequence
- * ajax_update_perform.php uses for a GitHub-sourced update — everything
- * from the download stage onward is identical code either way.
+ * AJAX endpoint: starts an update from an uploaded ZIP. The stages then run
+ * through ajax_update_perform.php, as for a GitHub release.
  *
  * @package LumoraGuestbook
  * @subpackage Update

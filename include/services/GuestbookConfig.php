@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Site settings cache, backed by the lgb_settings table. Values are loaded
- * once per request and merged over sensible defaults, so a fresh install
- * behaves correctly before an admin has visited the settings page at all.
+ * Site settings, loaded once per request and merged over defaults so a fresh
+ * install works before any setting is saved.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -46,7 +45,7 @@ final class GuestbookConfig
         'notify_on_new_entry' => '0',
         'notify_visitor_on_reply' => '0',
 
-        // Self-update system (LGB-018)
+        // Self-update
         'update_github_repo' => 'intothisshadow/LumoraGuestbook',
         'update_channel' => 'stable',
         'update_check_frequency' => 'daily',
@@ -57,7 +56,7 @@ final class GuestbookConfig
         'update_history' => '',
         'update_last_download' => '',
 
-        // Opt-in anonymous install ping (LGB-032)
+        // Anonymous install ping; must stay off by default
         'install_ping_enabled' => '0',
         'install_uuid' => '',
         'install_ping_last_sent_at' => '0',

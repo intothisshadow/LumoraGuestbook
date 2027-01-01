@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 /**
- * PDO connection singleton and prepared-statement helpers. Every database
- * access in the application goes through this class — no other file opens
- * its own PDO connection.
+ * The application's only PDO connection, with prepared-statement helpers.
  *
  * @package LumoraGuestbook
  * @subpackage Database
@@ -68,8 +66,7 @@ final class GuestbookDB
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
         } catch (PDOException $e) {
-            // Never let a raw PDOException (which includes host/credentials
-            // in its message) reach a visitor-facing error page.
+            // The original message can contain the host and username.
             throw new RuntimeException('Could not connect to the database.', 0, $e);
         }
 
@@ -77,9 +74,7 @@ final class GuestbookDB
     }
 
     /**
-     * Tests a set of connection parameters without affecting the shared
-     * singleton connection — used by the installer to validate DB
-     * credentials before writing config.php.
+     * Does not touch the shared connection.
      *
      * @param array{host: string, port: int, database: string, username: string, password: string, charset: string} $config
      */

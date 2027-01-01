@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * AJAX endpoint: force a live GitHub Releases check and return the fresh
- * status as JSON. Read-only — any logged-in admin may call this, not just
- * the owner role required to actually perform an update.
+ * AJAX endpoint: checks GitHub now and returns the status. Open to every
+ * admin, since only installing an update needs the owner role.
  *
  * @package LumoraGuestbook
  * @subpackage Update

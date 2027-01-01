@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 /**
- * AJAX endpoint driving the update pipeline: start a session, run one
- * named stage, roll back, or abort. Requires the "owner" admin role, not
- * just any logged-in admin — this is the endpoint that actually rewrites
+ * AJAX endpoint for updates and full backups. Owner only, because it rewrites
  * application files and the database.
  *
  * @package LumoraGuestbook

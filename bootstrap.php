@@ -20,10 +20,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/core-paths.php';
 require_once __DIR__ . '/include/functions.php';
 
-// Registered before anything else can run, so a failure anywhere below
-// (autoloading, DB connection, a service class) is logged internally and
-// shown to the visitor as a generic message rather than PHP's default
-// handling, which would otherwise risk leaking a stack trace or file path.
+// Registered first, so a failure anywhere below is logged and the visitor
+// sees a generic message instead of a stack trace or file path.
 set_exception_handler(static function (\Throwable $exception): void {
     $details = '';
     $current = $exception;
@@ -48,10 +46,7 @@ set_exception_handler(static function (\Throwable $exception): void {
     echo 'Something went wrong. Please try again later.';
 });
 
-// Respects the configured error_reporting() level (e.g. E_DEPRECATED
-// suppressed in production) rather than logging everything unconditionally.
-// Returning true stops PHP's default handler from also printing the error
-// into the response.
+// Returning true stops PHP from also printing the error into the response.
 set_error_handler(static function (int $severity, string $message, string $file = '', int $line = 0): bool {
     if (!(error_reporting() & $severity)) {
         return false;
@@ -62,8 +57,7 @@ set_error_handler(static function (int $severity, string $message, string $file 
     return true;
 });
 
-// set_error_handler() never sees a fatal error (E_ERROR, E_PARSE, etc.) —
-// only a shutdown function can observe one via error_get_last().
+// Fatal errors bypass set_error_handler(); only a shutdown function sees them.
 register_shutdown_function(static function (): void {
     $error = error_get_last();
 
@@ -113,18 +107,12 @@ if (empty($lgbConfigFile['installed'])) {
     exit;
 }
 
-// This install's own random secret, generated once at install time
-// (install/index.php) — currently only used to derive a per-install
-// unique cookie name (AuthService's "remember me" cookie, LGB-028), kept
-// as a named constant rather than reaching into $lgbConfigFile directly
-// wherever it's needed.
+// Random per-install secret; gives the "remember me" cookie a unique name.
 define('LGB_APP_KEY', $lgbConfigFile['app_key']);
 
 \LumoraGuestbook\Db\GuestbookDB::configure($lgbConfigFile['db']);
 
-// Session storage lives under storage/sessions rather than the shared
-// system temp directory, keeping guestbook sessions isolated on shared
-// hosting where php.ini's session.save_path may be world-readable.
+// On shared hosting, the default session directory may be readable by others.
 if (is_dir(LGB_SESSIONS_DIR)) {
     session_save_path(LGB_SESSIONS_DIR);
 }
@@ -133,8 +121,6 @@ session_name($lgbConfigFile['session_name']);
 
 session_set_cookie_params([
     'lifetime' => 0,
-    // Scoped to this install's own subdirectory, not the domain-wide
-    // default "/" — see lgb_cookie_path()'s docblock for why (LGB-028).
     'path' => lgb_cookie_path(),
     'secure' => lgb_is_https(),
     'httponly' => true,
@@ -147,10 +133,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 \LumoraGuestbook\Services\GuestbookConfig::load();
 
-// A visitor with a valid "remember me" cookie but no active admin session
-// (e.g. the PHPSESSID cookie expired at browser close) gets transparently
-// re-authenticated here, before any page-level require-login check runs —
-// see AuthService::attemptRememberLogin() for the token-rotation details.
+// Must run before any page's require-login check.
 if (!\LumoraGuestbook\Services\AuthService::isLoggedIn()) {
     \LumoraGuestbook\Services\AuthService::checkRememberCookie();
 }

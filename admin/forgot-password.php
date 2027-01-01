@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Password reset request form. Deliberately shows the same generic
- * confirmation whether or not the submitted username/email matched an
- * admin account — see AuthService::requestPasswordReset() for why.
+ * Password reset request form. The confirmation is the same whether or not
+ * the account exists, so it can't be used to find valid accounts.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

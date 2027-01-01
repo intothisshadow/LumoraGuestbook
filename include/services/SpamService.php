@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Anti-spam checks: honeypot field, time-trap, banned-IP list, and an
- * optional admin-configured logic question. Every check here is plain,
- * readable PHP by design — see CLAUDE.md's Anti-Spam Philosophy. No
- * obfuscated word lists or hidden scoring functions.
+ * Anti-spam checks: honeypot, time-trap, banned IPs, and an optional question.
+ *
+ * Keep every check readable by the site owner: no obfuscated word lists or
+ * hidden scoring.
  *
  * @package LumoraGuestbook
  * @subpackage Spam
@@ -25,10 +25,8 @@ use LumoraGuestbook\Db\GuestbookDB;
 final class SpamService
 {
     /**
-     * Field name is deliberately plain, not randomized per-request — a
-     * fixed name is what CSS can hide (see the .lum-honeypot rule in
-     * every theme's style.css) and what real browsers with autofill won't
-     * accidentally fill in, unlike a name that looks like "email".
+     * Must not look like a common field such as "email", or browser autofill
+     * could fill it in and block a real visitor.
      */
     public const HONEYPOT_FIELD = 'lgb_website_confirm';
 
@@ -46,8 +44,7 @@ final class SpamService
     }
 
     /**
-     * True (spam) when the form was submitted implausibly fast, or when
-     * the signed timestamp is missing/malformed entirely.
+     * Also true when the timestamp is missing or malformed.
      */
     public static function submittedTooFast(?string $renderedAtToken): bool
     {
@@ -61,11 +58,7 @@ final class SpamService
     }
 
     /**
-     * A whitelisted IP is never treated as banned, even if a row for it
-     * still exists in lgb_banned_ips (e.g. it was banned first and
-     * whitelisted afterward — whitelistIp() also removes any existing
-     * ban, but this check is a second, independent guarantee that holds
-     * regardless of how that state was reached).
+     * The whitelist always wins, even if a ban for the same IP exists.
      */
     public static function isIpBanned(string $ip): bool
     {
@@ -88,9 +81,8 @@ final class SpamService
     }
 
     /**
-     * Returns whether the IP was actually banned — false means it was
-     * skipped because the IP is whitelisted, which callers should
-     * surface as an explicit error rather than a silent no-op.
+     * Returns false when the IP is whitelisted or invalid. Callers should show
+     * that as an error.
      */
     public static function banIp(string $ip, ?string $reason = null): bool
     {
@@ -146,10 +138,7 @@ final class SpamService
     }
 
     /**
-     * Whitelisting an IP also removes any existing ban for it — a ban
-     * and a whitelist entry for the same address at once would just be
-     * confusing state to leave lying around, and whitelist always wins
-     * anyway (see isIpBanned()).
+     * Also removes any existing ban for the IP.
      */
     public static function whitelistIp(string $ip, ?string $reason = null): bool
     {
@@ -187,9 +176,7 @@ final class SpamService
     }
 
     /**
-     * Case-insensitive, trimmed comparison against the admin-configured
-     * answer. Only meaningful when GuestbookConfig::get('spam_question')
-     * is non-empty — callers should skip this check otherwise.
+     * Always true when no answer is configured.
      */
     public static function verifySpamAnswer(string $submitted): bool
     {

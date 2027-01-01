@@ -1,7 +1,4 @@
--- Lumora Guestbook — initial schema
--- Applied by the installer (install/index.php). Written for MySQL 5.7+ /
--- MariaDB 10.3+ (utf8mb4, InnoDB, JSON not required so no version floor
--- beyond that).
+-- Initial schema. Must work on MySQL 5.7+ and MariaDB 10.3+.
 
 CREATE TABLE IF NOT EXISTS `lgb_settings` (
     `setting_key`   VARCHAR(100) NOT NULL,
@@ -38,8 +35,7 @@ CREATE TABLE IF NOT EXISTS `lgb_entries` (
     KEY `idx_is_approved` (`is_approved`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Stores banned IPs as their binary form (INET6_ATON) so both IPv4 and
--- IPv6 addresses share one column and one comparison path.
+-- IPs are stored in binary so IPv4 and IPv6 can share one column.
 CREATE TABLE IF NOT EXISTS `lgb_banned_ips` (
     `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `ip_address` VARBINARY(16) NOT NULL,

@@ -3,12 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Post-login landing page: at-a-glance stats (pending approvals, total
- * entries, installed version), the most recent entries, and quick links
- * into the pages that actually act on them. The install/-still-present
- * warning is already shown on every admin page via admin_header() — this
- * is simply the first page an admin lands on after logging in, so it's
- * also the first place they'll see it.
+ * Landing page after login: key numbers and the most recent entries.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

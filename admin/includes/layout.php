@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Shared admin page chrome (header/nav/footer). Deliberately not part of
- * the public theme system — the admin panel has its own fixed look
- * (admin/assets/admin.css), since CLAUDE.md's Theme Philosophy scopes
- * `template.html`/`style.css` reskinning to public-facing pages only.
+ * Shared admin header, navigation and footer. The admin panel has its own
+ * fixed look; themes apply to public pages only.
  *
  * @package LumoraGuestbook
  * @subpackage Admin
@@ -29,25 +27,14 @@ function admin_header(string $title, string $activeNav): void
     $admin = AuthService::currentAdmin();
     $pendingCount = EntryService::countPendingApproval();
 
-    // Opt-in anonymous install ping (TODO.md LGB-032) — a cheap no-op on
-    // every call unless the feature is enabled AND the ~monthly interval
-    // has elapsed; see InstallPingService's class docblock. Wrapped
-    // defensively even though the service already fails silently
-    // internally, so a future change there can never turn into a broken
-    // admin panel.
     try {
         InstallPingService::maybeSendPing();
     } catch (\Throwable) {
-        // Never let this affect the admin page render.
+        // A failed ping must never break the admin panel.
     }
 
-    // check() only does a live GitHub request when the cache is actually
-    // stale (governed by the update_check_frequency setting) — gating the
-    // call itself behind update_auto_check means a disabled setting keeps
-    // every admin page load cache-only, never triggering a request no
-    // matter how stale the cache gets. Enabled, this is the entire
-    // "automatic" side of update checking: no cron, just an opportunistic
-    // refresh on whichever admin page happens to load next.
+    // There is no cron job: automatic checks happen here, when the cache is
+    // stale. With the setting off, this never contacts GitHub.
     $updateStatus = GuestbookConfig::getBool('update_auto_check')
         ? UpdateService::check()
         : UpdateService::getCachedStatus();
@@ -87,11 +74,8 @@ function admin_header(string $title, string $activeNav): void
 }
 
 /**
- * Shown on every admin page, not just a dashboard, so it can't be missed
- * by an admin who bookmarked straight to Entries or Settings after
- * installing. `install/` deletes itself via a confirmation click (see
- * install/index.php), so its continued presence here almost always means
- * that click was skipped, not a bug.
+ * Shown on every admin page so it can't be missed. Usually means the last
+ * step of the installer, which deletes install/, was skipped.
  */
 function admin_installer_warning(): void
 {
@@ -110,17 +94,8 @@ function admin_installer_warning(): void
 }
 
 /**
- * Same reasoning as admin_installer_warning() — reset-password.php
- * (LGB_ROOT, an unauthenticated emergency password reset, see that
- * file's own docblock) is meant to be deleted right after use, and
- * self-deletes when it can. This is the fallback for when it can't (file
- * ownership doesn't match the web server user — the reset page shows a
- * warning about that at the time) or an admin uploaded it and never
- * ended up needing it. Offers a one-click delete here rather than
- * telling the admin to go do it over FTP: unlike install/'s own
- * unauthenticated confirmation link, this one can safely require login,
- * since an admin account already exists by the time anyone sees this
- * page at all.
+ * reset-password.php deletes itself after use when it can. This covers a
+ * failed deletion, or a copy that was never used.
  */
 function admin_reset_script_warning(): void
 {

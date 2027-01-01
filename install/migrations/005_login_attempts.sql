@@ -1,11 +1,5 @@
--- Lumora Guestbook — adds a failed-login-attempts log, used to rate-limit
--- admin login per IP (LGB-SEC-002): a handful of failed attempts within a
--- short window blocks further attempts from that IP for the rest of it,
--- even though the password itself is already password_hash()ed. Rows are
--- deleted on a successful login from that IP (AuthService::attemptLogin())
--- rather than pruned on a schedule — this project assumes shared hosting
--- with no cron job, matching how update_history/full-backup retention are
--- handled elsewhere.
+-- Failed logins, used to limit attempts per IP. Rows are deleted when that IP
+-- logs in, since shared hosting may have no cron job to clean up.
 
 CREATE TABLE IF NOT EXISTS `lgb_login_attempts` (
     `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,

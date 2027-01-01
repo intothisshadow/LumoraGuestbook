@@ -4,11 +4,11 @@
  */
 
 /* ============================================================
-   Lumora Guestbook — Default Theme
+   Lumora Guestbook - Default Theme
    style.css
    ============================================================ */
 
-/* ── Variables ────────────────────────────────────────────── */
+/* -- Variables ---------------------------------------------- */
 :root {
   color-scheme: light dark;
 
@@ -44,7 +44,7 @@
   --lum-focus-ring: #0d6efd;
 }
 
-/* ── Dark mode overrides ──────────────────────────────────── */
+/* -- Dark mode overrides ------------------------------------ */
 html[data-bs-theme="dark"] {
   color-scheme: dark;
 
@@ -79,7 +79,7 @@ html.lum-theme-transition *::after {
 }
 
 /* ============================================================
-   Accessibility — keyboard focus visibility
+   Accessibility - keyboard focus visibility
    ============================================================ */
 .lum-body a:focus-visible,
 .lum-body button:focus-visible,
@@ -98,7 +98,7 @@ html.lum-theme-transition *::after {
   color: var(--lum-text);
 }
 
-/* ── Header ───────────────────────────────────────────────── */
+/* -- Header ------------------------------------------------- */
 .lum-header {
   background: var(--lum-nav-bg);
   color: var(--lum-nav-fg);
@@ -121,7 +121,7 @@ html.lum-theme-transition *::after {
   text-decoration: none;
 }
 
-/* ── Colour mode toggle ───────────────────────────────────── */
+/* -- Colour mode toggle ------------------------------------- */
 .lum-color-mode-toggle {
   background: transparent;
   border: 1px solid rgba(255,255,255,.35);
@@ -137,7 +137,7 @@ html.lum-theme-transition *::after {
   background: rgba(255,255,255,.12);
 }
 
-/* ── Footer ───────────────────────────────────────────────── */
+/* -- Footer ------------------------------------------------- */
 .lum-footer {
   background: var(--lum-footer-bg);
   border-top: 1px solid var(--lum-footer-border);
@@ -237,9 +237,7 @@ html.lum-theme-transition *::after {
   margin-top: 1.25rem;
 }
 
-/* Honeypot: visually and layout-hidden from sighted visitors, but left
-   reachable in the tab order and DOM for assistive tech, so this remains
-   a bot trap rather than an accessibility trap. */
+/* Spam trap. Must stay hidden: entries that fill in this field are rejected. */
 .lum-honeypot {
   position: absolute;
   width: 1px;
@@ -249,7 +247,7 @@ html.lum-theme-transition *::after {
   white-space: nowrap;
 }
 
-/* ── Buttons ──────────────────────────────────────────────── */
+/* -- Buttons ------------------------------------------------ */
 .lum-button {
   display: inline-block;
   padding: .55rem 1.4rem;
@@ -331,7 +329,7 @@ html.lum-theme-transition *::after {
   overflow-wrap: break-word;
 }
 
-/* ── Private-entry placeholder ────────────────────────────── */
+/* -- Private-entry placeholder ------------------------------ */
 .lum-entry-private {
   background: var(--lum-private-bg);
 }
@@ -342,7 +340,7 @@ html.lum-theme-transition *::after {
   font-style: italic;
 }
 
-/* ── Admin reply display ──────────────────────────────────── */
+/* -- Admin reply display ------------------------------------ */
 .lum-entry-reply {
   margin-top: .75rem;
   padding: .6rem .8rem;

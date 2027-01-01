@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Stateless free-function utilities only — output escaping, redirects,
- * CSRF token helpers, and path/URL builders. Anything with business logic
- * or a database query belongs in include/services/ instead.
+ * Stateless utilities only. Anything with business logic or a database query
+ * belongs in include/services/ instead.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -19,8 +18,7 @@ declare(strict_types=1);
 
 if (!function_exists('h')) {
     /**
-     * Escapes a value for safe HTML output. Called at render time only —
-     * entries are always stored raw in the database.
+     * Escapes for HTML at render time; entries are stored raw.
      */
     function h(?string $value): string
     {
@@ -75,8 +73,7 @@ if (!function_exists('lgb_redirect')) {
 
 if (!function_exists('lgb_csrf_token')) {
     /**
-     * Returns the current session's CSRF token, generating one on first
-     * call. Requires an active session.
+     * Requires an active session.
      */
     function lgb_csrf_token(): string
     {
@@ -96,9 +93,6 @@ if (!function_exists('lgb_csrf_field')) {
 }
 
 if (!function_exists('lgb_csrf_verify')) {
-    /**
-     * hash_equals() guards against timing attacks on the token comparison.
-     */
     function lgb_csrf_verify(?string $submittedToken): bool
     {
         if (empty($_SESSION['csrf_token']) || $submittedToken === null || $submittedToken === '') {
@@ -111,10 +105,8 @@ if (!function_exists('lgb_csrf_verify')) {
 
 if (!function_exists('lgb_is_https')) {
     /**
-     * Used to decide the `secure` flag on every cookie this application
-     * sets (session, CSRF-adjacent, remember-me) — never trust a request
-     * as HTTPS without checking, since a `secure` cookie sent over plain
-     * HTTP would silently be dropped by the browser instead of erroring.
+     * Decides the `secure` flag on cookies. Browsers silently drop a secure
+     * cookie sent over plain HTTP, so it can't simply always be on.
      */
     function lgb_is_https(): bool
     {
@@ -124,10 +116,9 @@ if (!function_exists('lgb_is_https')) {
 
 if (!function_exists('lgb_client_ip')) {
     /**
-     * Deliberately reads REMOTE_ADDR only. Trusting X-Forwarded-For without
-     * a configured trusted-proxy allowlist lets a visitor spoof their own
-     * ban/rate-limit identity — a future reverse-proxy setup should extend
-     * this, not shortcut it.
+     * Reads REMOTE_ADDR only. Trusting X-Forwarded-For without a list of
+     * trusted proxies would let a visitor spoof their way around bans and
+     * rate limits.
      */
     function lgb_client_ip(): string
     {
@@ -137,21 +128,11 @@ if (!function_exists('lgb_client_ip')) {
 
 if (!function_exists('lgb_lock_down_config_file_permissions')) {
     /**
-     * Restricts config/config.php to 0640 (owner rw, group r, no access
-     * for anyone else) after it's (re)written. `file_put_contents()`
-     * creates a file at the process umask's default — 0644 on a typical
-     * shared-hosting umask of 0022, world-readable — which on shared
-     * hosting means any other local account on the same physical server
-     * can read the database password and app_key straight off disk;
-     * config/.htaccess only stops direct HTTP requests, it has no bearing
-     * on local filesystem access. Called both by install/index.php (fresh
-     * install) and UpdaterService::rollback() (restoring config.php from
-     * its pre-update backup), since either path can (re)create the file.
-     * chmod() emits an E_WARNING (not an exception) on failure, so a
-     * temporary handler logs that instead of letting it print into
-     * whatever response is mid-flight — failing isn't fatal either way
-     * (some hosts don't allow it, or already lock this down at a higher
-     * level).
+     * Call after every write to config/config.php. New files are usually
+     * world-readable, which on shared hosting exposes the database password
+     * to other accounts; .htaccess only blocks web requests.
+     *
+     * Failure is logged, not fatal, because some hosts don't allow chmod().
      */
     function lgb_lock_down_config_file_permissions(): void
     {
@@ -173,15 +154,12 @@ if (!function_exists('lgb_lock_down_config_file_permissions')) {
 
 if (!function_exists('lgb_ip_to_binary')) {
     /**
-     * Packs an IPv4 or IPv6 address into the VARBINARY(16) form used by
-     * lgb_entries.ip_address and lgb_banned_ips.ip_address, so both
-     * families share one column and one comparison path.
+     * Packs an address into the VARBINARY(16) form used in the database, so
+     * IPv4 and IPv6 share one column.
      */
     function lgb_ip_to_binary(string $ip): ?string
     {
-        // Validate before calling inet_pton() — it emits an E_WARNING on
-        // unparseable input, and this project never suppresses errors with
-        // the @ operator (see CLAUDE.md's Error Handling section).
+        // inet_pton() raises a warning on invalid input.
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
             return null;
         }
@@ -232,20 +210,11 @@ if (!function_exists('lgb_base_url')) {
 
 if (!function_exists('lgb_cookie_path')) {
     /**
-     * The `path` every cookie this app sets (session, CSRF-adjacent via
-     * the session, "remember me") should be scoped to — this install's
-     * own subdirectory (e.g. "/guestbook/"), never the domain-wide
-     * default "/". Two independent installs living under different
-     * subdirectories of the same domain (LGB-028 — a production site and
-     * a /demo/ install, say) would otherwise have cookies that are
-     * identical in every way a browser distinguishes them (name, domain,
-     * path all the same once the session name is also fixed), so logging
-     * into one silently evicts the other. Deliberately uses
-     * lgb_detect_base_url() (always the live, request-derived location)
-     * rather than lgb_base_url() (which can be overridden in
-     * GuestbookConfig for display purposes) — cookie scoping has to match
-     * where the app actually is, not a configured display URL that could
-     * point somewhere else entirely.
+     * Scopes cookies to this install's own subdirectory, so two installs on
+     * one domain don't sign each other out.
+     *
+     * Uses the detected URL, not lgb_base_url(): the configured override may
+     * point somewhere other than where the app actually runs.
      */
     function lgb_cookie_path(): string
     {
@@ -257,17 +226,11 @@ if (!function_exists('lgb_cookie_path')) {
 
 if (!function_exists('lgb_is_safe_http_url')) {
     /**
-     * True only for a syntactically valid http:// or https:// URL.
-     * FILTER_VALIDATE_URL alone isn't enough to treat a value as safe to
-     * render as an href — it only checks for a scheme and an authority
-     * component, and happily passes something like
-     * "javascript://%0aalert(document.cookie)" (a real bypass: `//` reads
-     * as an authority, and inside a `<a href>` the %0a decodes to a
-     * newline that turns the `//` into a JS line comment, making the rest
-     * execute) — h() has nothing to escape there since it contains no HTML
-     * metacharacters. Used both at submission time (index.php's guestbook
-     * sign form) and again at render time (ThemeRenderer) as defense in
-     * depth for any entry stored before this check existed.
+     * True only for a valid http:// or https:// URL.
+     *
+     * The scheme check matters: FILTER_VALIDATE_URL accepts
+     * "javascript://%0aalert(1)", which runs when used as a link, and h()
+     * finds nothing in it to escape.
      */
     function lgb_is_safe_http_url(string $url): bool
     {
@@ -283,9 +246,8 @@ if (!function_exists('lgb_is_safe_http_url')) {
 
 if (!function_exists('lgb_http_url')) {
     /**
-     * The URL itself when lgb_is_safe_http_url() accepts it, otherwise an
-     * empty string. Use it where the value is about to become a link or a
-     * redirect target and the caller has no separate "invalid" branch.
+     * The URL when lgb_is_safe_http_url() accepts it, otherwise an empty
+     * string. Use it for any value about to become a link or redirect.
      *
      * @psalm-taint-escape url_scheme
      */
@@ -310,12 +272,8 @@ if (!function_exists('lgb_header_value')) {
 
 if (!function_exists('lgb_is_unsafe_zip_entry_name')) {
     /**
-     * Rejects any ZIP entry name that could escape the intended extraction
-     * directory — parent-directory traversal, an absolute path, a
-     * backslash (Windows-style separator some archivers still emit), or an
-     * embedded null byte. Used both before extraction (skip/reject
-     * entries) and is paired with a post-extraction realpath() check in
-     * UpdaterService for defense in depth.
+     * True for a ZIP entry name that could escape the extraction directory.
+     * UpdaterService also checks the real paths after extracting.
      */
     function lgb_is_unsafe_zip_entry_name(string $name): bool
     {
@@ -339,15 +297,9 @@ if (!function_exists('lgb_is_unsafe_zip_entry_name')) {
 
 if (!function_exists('lgb_split_sql_statements')) {
     /**
-     * Splits a multi-statement .sql file into individual statements for
-     * execution one at a time (PDO::exec() runs only one statement per
-     * call). Strips `--`-style line comments first, rather than naively
-     * exploding on every literal `;` in the raw file — a semicolon inside a
-     * comment (e.g. "...applies cleanly to existing installs; an admin...")
-     * would otherwise split a comment in half and corrupt the statement
-     * that follows it. Used by both install/index.php and
-     * UpdaterService::stageMigrate() so a migration file behaves
-     * identically on a fresh install and an upgrade.
+     * Splits a migration file into single statements. Line comments are
+     * removed first, because a semicolon inside one would otherwise break the
+     * statement after it. A statement must end at the end of a line.
      *
      * @return list<string>
      */
@@ -380,13 +332,8 @@ if (!function_exists('lgb_split_sql_statements')) {
 
 if (!function_exists('lgb_log_error')) {
     /**
-     * Appends one line to storage/logs/error.log — never a web-reachable
-     * path (see storage/.htaccess, which denies all direct requests under
-     * storage/ regardless of what's inside it). This is the only sink for
-     * anything that must never reach a visitor directly: uncaught
-     * exceptions/errors (see the handlers registered in bootstrap.php) and
-     * failed lgb_send_mail() calls, which PHP 8.4 and older don't warn
-     * about at all.
+     * For details that must never reach a visitor. storage/.htaccess blocks
+     * web access to the log.
      */
     function lgb_log_error(string $message): void
     {
@@ -404,10 +351,8 @@ if (!function_exists('lgb_log_error')) {
 
 if (!function_exists('lgb_send_mail')) {
     /**
-     * Thin wrapper around mail() shared by the new-entry admin notification
-     * and the visitor reply notification. Validates the recipient address
-     * before use — a malformed value could otherwise reach the mail()
-     * headers unescaped.
+     * Returns false on failure without logging it; callers log their own
+     * context, since PHP 8.4 and older give no warning.
      */
     function lgb_send_mail(string $to, string $subject, string $message): bool
     {

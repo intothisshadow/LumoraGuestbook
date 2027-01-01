@@ -4,23 +4,20 @@
  */
 
 /* ============================================================
-   Lumora Guestbook — Classic Fansite Theme
+   Lumora Guestbook - Classic Fansite Theme
    style.css
 
-   Shares design language with Lumora Gallery's and Lumora
-   Press's own "classic-fansite" themes: a deep-purple banner
-   and chrome around a light content panel, fixed-width, in the
-   style of 2000s–2010s fandom sites. Every "lum-" prefixed
-   class below is rendered by include/services/ThemeRenderer.php
-   (shared with the default theme) — only the colours, shell
-   layout (--fs-* tokens), and typography differ here.
+   Matches the "classic-fansite" themes of Lumora Gallery and
+   Lumora Press: a purple banner around a light, fixed-width
+   panel. "lum-" classes are shared by all themes; "fs-"
+   classes belong to this one.
    ============================================================ */
 
-/* ── Customisation variables ──────────────────────────────── */
+/* -- Customisation variables -------------------------------- */
 :root {
   color-scheme: light dark;
 
-  /* Shell chrome — banner/nav/footer wrap the content panel */
+  /* Shell chrome - banner/nav/footer wrap the content panel */
   --fs-accent:        #4a1f6e;
   --fs-accent-light:  #6d3a9e;
   --fs-page-bg:        #1a1a2a;
@@ -37,9 +34,7 @@
   --fs-radius:         3px;
   --fs-font-family:    system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Guestbook component tokens — same names/roles as the default theme, */
-  /* recoloured to the fansite palette. Only one theme's style.css loads */
-  /* per request, so redefining these here does not affect other themes. */
+  /* Same tokens as the default theme, in this theme's colours */
   --lum-accent:       var(--fs-accent);
   --lum-accent-dark:  var(--fs-accent-light);
   --lum-accent-ink:       var(--fs-accent);
@@ -68,9 +63,8 @@
   --lum-focus-ring: var(--fs-accent);
 }
 
-/* ── Dark mode overrides ──────────────────────────────────── */
-/* The outer shell (--fs-page-bg, banner, nav, footer) is already dark, */
-/* so only the inner content-panel tokens change here. */
+/* -- Dark mode overrides ------------------------------------ */
+/* The banner, nav and footer are already dark in both modes. */
 html[data-bs-theme="dark"] {
   color-scheme: dark;
 
@@ -91,11 +85,8 @@ html[data-bs-theme="dark"] {
   --lum-private-text:   #9aa0b4;
   --lum-reply-bg:       #222018;
 
-  /* --fs-accent (#4a1f6e) is a deep, near-black purple — too low-contrast */
-  /* as text/link/border colour against dark surfaces, even though it     */
-  /* works fine as a filled background (buttons, pagination, banner).     */
-  /* These lighter lavender tints keep every text/link/border use of the  */
-  /* accent at 5.8:1+ against both --lum-bg and --lum-surface. */
+  /* --fs-accent is too dark for text on dark surfaces. These tints keep a
+     contrast of at least 5.8:1 on --lum-bg and --lum-surface. */
   --lum-accent-ink:       #b98ee8;
   --lum-accent-ink-hover: #d4b8f0;
   --lum-focus-ring:       #b98ee8;
@@ -109,13 +100,13 @@ html.lum-theme-transition *::after {
               border-color .25s ease !important;
 }
 
-/* ── Reset ────────────────────────────────────────────────── */
+/* -- Reset -------------------------------------------------- */
 *,
 *::before,
 *::after { box-sizing: border-box; }
 
 /* ============================================================
-   Accessibility — keyboard focus visibility
+   Accessibility - keyboard focus visibility
    ============================================================ */
 .fs-body a:focus-visible,
 .fs-body button:focus-visible,
@@ -126,10 +117,8 @@ html.lum-theme-transition *::after {
   outline-offset: 2px;
 }
 
-/* The nav and footer sit on a dark background in both colour modes, so */
-/* their focus ring stays a fixed light colour rather than the adaptive */
-/* --lum-focus-ring (which would be too dark against --fs-nav-bg in     */
-/* light mode). */
+/* Always light: these areas are dark in both modes, and --lum-focus-ring
+   would be too dark here in light mode. */
 .fs-nav button:focus-visible,
 .fs-banner a:focus-visible,
 .fs-footer a:focus-visible {
@@ -149,7 +138,7 @@ html.lum-theme-transition *::after {
   padding: 0;
 }
 
-/* Centered fixed-width panel — classic fansite layout */
+/* Centered fixed-width panel - classic fansite layout */
 .fs-page {
   max-width: var(--fs-max-width);
   margin: 0 auto;
@@ -160,7 +149,7 @@ html.lum-theme-transition *::after {
   min-height: 100vh;
 }
 
-/* ── Banner ───────────────────────────────────────────────── */
+/* -- Banner ------------------------------------------------- */
 .fs-banner {
   position: relative;
   min-height: var(--fs-banner-height);
@@ -186,7 +175,7 @@ html.lum-theme-transition *::after {
   text-shadow: 0 2px 10px rgba(0,0,0,.65);
 }
 
-/* ── Bar (colour-mode toggle) ─────────────────────────────── */
+/* -- Bar (colour-mode toggle) ------------------------------- */
 .fs-nav {
   background: var(--fs-nav-bg);
   border-bottom: 3px solid var(--fs-accent);
@@ -204,7 +193,7 @@ html.lum-theme-transition *::after {
   align-items: center;
 }
 
-/* ── Footer ───────────────────────────────────────────────── */
+/* -- Footer ------------------------------------------------- */
 .fs-footer {
   background: var(--fs-footer-bg);
   color: var(--fs-footer-fg);
@@ -340,9 +329,7 @@ html.lum-theme-transition *::after {
   margin-top: 1.25rem;
 }
 
-/* Honeypot: visually and layout-hidden from sighted visitors, but left
-   reachable in the tab order and DOM for assistive tech, so this remains
-   a bot trap rather than an accessibility trap. */
+/* Spam trap. Must stay hidden: entries that fill in this field are rejected. */
 .lum-honeypot {
   position: absolute;
   width: 1px;
@@ -352,7 +339,7 @@ html.lum-theme-transition *::after {
   white-space: nowrap;
 }
 
-/* ── Buttons ──────────────────────────────────────────────── */
+/* -- Buttons ------------------------------------------------ */
 .lum-button {
   display: inline-block;
   padding: .55rem 1.4rem;
@@ -443,7 +430,7 @@ html.lum-theme-transition *::after {
   overflow-wrap: break-word;
 }
 
-/* ── Private-entry placeholder ────────────────────────────── */
+/* -- Private-entry placeholder ------------------------------ */
 .lum-entry-private {
   background: var(--lum-private-bg);
 }
@@ -454,7 +441,7 @@ html.lum-theme-transition *::after {
   font-style: italic;
 }
 
-/* ── Admin reply display ──────────────────────────────────── */
+/* -- Admin reply display ------------------------------------ */
 .lum-entry-reply {
   margin-top: .75rem;
   padding: .6rem .8rem;

@@ -3,16 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Template token substitution and all public-facing HTML output: the page
- * shell, entry cards, the sign form, and pagination. Themes are
- * presentation only (template.html + style.css) — every piece of markup
- * that needs PHP logic is built here instead, so a theme author can
- * restyle without touching business logic. See CLAUDE.md's Theme
- * Philosophy.
+ * All public HTML output. Themes hold presentation only (template.html and
+ * style.css), so any markup that needs logic is built here.
  *
- * guestbookFragment() renders just the entries + sign form, with no
- * <html>/<head> shell, so a future Lumora Press/Gallery plugin can embed
- * it directly (see CLAUDE.md's Future Compatibility section).
+ * guestbookFragment() must stay free of any page shell so another application
+ * can embed it.
  *
  * @package LumoraGuestbook
  * @subpackage Themes
@@ -150,11 +145,8 @@ final class ThemeRenderer
         $html .= lgb_csrf_field();
         $html .= '<input type="hidden" name="' . h(SpamService::TIMESTAMP_FIELD) . '" value="' . time() . '">';
 
-        // Honeypot: hidden from real visitors via style.css (.lum-honeypot),
-        // left in the tab order deliberately unobstructed by aria-hidden so
-        // a screen-reader user still hears it — the CSS hides it visually
-        // and from layout, not from assistive tech, which keeps this a
-        // pure bot trap rather than an accessibility trap.
+        // Hidden by each theme's .lum-honeypot rule. The label tells anyone
+        // who still reaches it, such as a screen reader user, to skip it.
         $html .= '<div class="lum-honeypot"><label>Leave this field empty'
             . '<input type="text" name="' . h(SpamService::HONEYPOT_FIELD) . '" tabindex="-1" autocomplete="off"></label></div>';
 
@@ -220,12 +212,8 @@ final class ThemeRenderer
         $html .= '<header class="lum-entry-header">';
         $html .= '<span class="lum-entry-name">' . h($entry['name']) . '</span>';
 
-        // lgb_http_url() (not just h()) gates the href — index.php already
-        // rejects a non-http(s) website at submission time, but an entry
-        // stored before that check existed could still have one, and h()
-        // alone has nothing to escape in a scheme-based XSS payload like
-        // "javascript://%0aalert(1)". Falls back to plain (still escaped)
-        // text rather than silently dropping the value.
+        // Checked again here because entries stored before submissions were
+        // validated may hold an unsafe URL; those are shown as plain text.
         if (!empty($entry['website'])) {
             $websiteUrl = lgb_http_url($entry['website']);
             if ($websiteUrl !== '') {
@@ -289,8 +277,7 @@ final class ThemeRenderer
     }
 
     /**
-     * Plain, visible, and removable by editing template.html — no
-     * enforcement mechanism of any kind.
+     * Site owners may remove this from template.html; never enforce it.
      */
     private static function poweredBy(): string
     {

@@ -1,6 +1,4 @@
--- Lumora Guestbook — adds an IP whitelist, so a trusted address (the
--- admin's own connection, a shared office IP, etc.) can never be blocked
--- by a stale or mistaken ban, regardless of what's in lgb_banned_ips.
+-- Trusted IPs that can never be blocked, even by an entry in lgb_banned_ips.
 
 CREATE TABLE IF NOT EXISTS `lgb_whitelisted_ips` (
     `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,

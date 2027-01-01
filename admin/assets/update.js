@@ -1,8 +1,5 @@
 /**
- * Drives the staged update pipeline from the client side: starts a
- * session (GitHub release or uploaded ZIP), then calls one AJAX stage at
- * a time so progress is visible, rather than one long request the admin
- * has to just wait out.
+ * Runs the update one stage per request so progress is visible.
  */
 (function () {
     'use strict';
@@ -28,7 +25,7 @@
     var backupCompleted = false;
     var pendingResumeIndex = 0;
 
-    // ── Release source tabs (GitHub / Manual Update) ──────────────────────
+    // -- Release source tabs (GitHub / Manual Update) ----------------------
     var sourceTabs = document.querySelectorAll('[data-lgba-source-tab]');
     sourceTabs.forEach(function (tab) {
         tab.addEventListener('click', function () {
@@ -100,13 +97,9 @@
     }
 
     /**
-     * Called on page load when an orphaned/stuck lock file already exists
-     * (e.g. the admin closed the tab mid-update). Re-renders the stage
-     * list showing what already completed, so Resume can pick up with
-     * runStage() at the right index instead of restarting from scratch —
-     * each stage is safe to re-run (download/verify skip already-fetched
-     * files, replace/migrate are idempotent), so retrying a failed stage
-     * in place is also safe.
+     * Restores the progress list when an update was interrupted, for example
+     * by closing the tab. Resume may retry a failed stage, so every stage
+     * must be safe to run twice.
      */
     function resumeFromLock(lock) {
         progressPanel.hidden = false;
@@ -288,7 +281,7 @@
                     var text = 'Downloaded v' + result.version + ' (' + (result.size / 1024 / 1024).toFixed(1) + ' MB) in ' + result.seconds + 's. SHA-256: ' + result.sha256;
                     if (result.min_php) {
                         text += incompatible
-                            ? '. Requires PHP ' + result.min_php + '+ — this server does not meet that yet, do not install until PHP is upgraded.'
+                            ? '. Requires PHP ' + result.min_php + '+ \u2014 this server does not meet that yet, do not install until PHP is upgraded.'
                             : '. Requires PHP ' + result.min_php + '+ (compatible with this server).';
                     }
                     redownloadResult.textContent = text;

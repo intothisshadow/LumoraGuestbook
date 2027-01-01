@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Site settings. Banned/whitelisted IP management lives on its own page,
- * admin/banned-ips.php.
+ * Site settings.
  *
  * @package LumoraGuestbook
  * @subpackage Admin
@@ -69,10 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($errors === []) {
-            // Detect the install-ping opt-in transition before overwriting
-            // it, so an immediate first ping can fire the moment it's
-            // switched on rather than waiting for the next admin page
-            // load's periodic check.
+            // Read before saving, so the first ping is sent only when the
+            // setting is switched on.
             $pingWasEnabled = InstallPingService::isEnabled();
 
             GuestbookConfig::setMany($values);
@@ -82,18 +79,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     InstallPingService::sendPing();
                 } catch (\Throwable) {
-                    // Non-fatal — the periodic check on the next admin
-                    // page load will retry.
+                    // A failed ping must not stop settings from saving.
                 }
             }
         }
     }
 }
 
-// Only list themes that actually have a template.html — an empty
-// scaffold directory (e.g. a theme still under construction) would
-// otherwise appear selectable here and then break ThemeRenderer the
-// moment an admin picked it.
+// Choosing a theme without a template.html would break the public page.
 $availableThemes = array_values(array_filter(
     scandir(LGB_THEMES_DIR) ?: [],
     static fn (string $entry): bool => $entry !== '.' && $entry !== '..'

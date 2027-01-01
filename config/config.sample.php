@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Sample configuration. The installer (install/index.php) writes the real
- * config/config.php from this template — copy it by hand only if you're
- * setting up without running the installer (e.g. for automated deploys).
+ * Sample configuration. The installer writes the real config/config.php; copy
+ * this by hand only when setting up without it.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -29,15 +28,13 @@ return [
         'charset' => 'utf8mb4',
     ],
 
-    // Leave empty to auto-detect from the request (scheme + host + script
-    // directory). Set explicitly only behind a reverse proxy/CDN where
-    // auto-detection would guess wrong.
+    // Leave empty to auto-detect. Set it only behind a reverse proxy or CDN
+    // where detection would guess wrong.
     'base_url' => '',
 
     'session_name' => 'LGB_SESSION',
 
-    // Random per-install string mixed into CSRF tokens and any future
-    // signed values. The installer generates this with random_bytes() —
-    // never reuse the sample value below on a real install.
+    // Random per-install string, used to give this install's "remember me"
+    // cookie a unique name. Never reuse the sample value on a real install.
     'app_key' => 'change-me-the-installer-will-generate-this',
 ];

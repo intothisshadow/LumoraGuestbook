@@ -3,15 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Banned and whitelisted IP address management. Split out from
- * settings.php (LGB-020) so it has room for its own manual-entry forms
- * rather than just listing bans made via the entry moderation "Ban IP"
- * action.
- *
- * A whitelisted IP always overrides a ban for the same address — see
- * SpamService::isIpBanned() — so this page also lets an admin protect
- * their own IP (or any trusted address) from ever being blocked, even by
- * a future mistaken or automated ban.
+ * Banned and whitelisted IP addresses. The whitelist always overrides a ban.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

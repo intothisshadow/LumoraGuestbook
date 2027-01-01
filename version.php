@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Application version constant, read by the installer, admin dashboard,
- * and release tooling. `min_php` is read out of this same file, unexecuted
- * (regex against the raw source, never `include`d), by UpdaterService
- * during a self-update to warn/block when a release needs a newer PHP
- * than the server is running — keep it in sync with the actual minimum
- * this release supports whenever it changes.
+ * Application version and minimum PHP version.
+ *
+ * UpdaterService reads both from a downloaded release with a regex, without
+ * running the file, so keep them as plain quoted strings.
  *
  * @package LumoraGuestbook
  * @subpackage Core

@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 /**
- * My Account — logged-in-admin self-service: update your own email address,
- * change your own password (current password required to confirm). Also the
- * page a pre-email-column admin uses to backfill an email so the password
- * reset flow (admin/forgot-password.php) has somewhere to send a link.
+ * Lets an admin change their own email address and password. Older accounts
+ * may have no email yet and need one before a password reset can work.
  *
  * @package LumoraGuestbook
  * @subpackage Admin
@@ -29,9 +27,7 @@ $currentAdmin = AuthService::currentAdmin();
 $account = AuthService::findById($currentAdmin['id']);
 
 if ($account === null) {
-    // The session refers to an admin row that no longer exists (e.g.
-    // deleted by another admin mid-session) — logging out is the only
-    // sane response.
+    // The account was deleted while this session was active.
     AuthService::logout();
     lgb_redirect('index.php');
 }

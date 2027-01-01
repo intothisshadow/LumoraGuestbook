@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Central filesystem/URL path constants. Every other file resolves paths
- * through these constants rather than relative includes, so the app can be
- * installed at any depth (root domain, subdirectory, or as a future
- * embedded plugin) without path assumptions breaking.
+ * Central path constants and base URL detection, so the app can be installed
+ * at any depth.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -70,10 +68,7 @@ if (!defined('LGB_VERSION')) {
 }
 
 /**
- * Whether config/config.php exists and completed a successful install —
- * usable standalone before bootstrap.php (which requires a config file to
- * already exist) has run, so a public entry point can redirect to the
- * installer instead of failing.
+ * Usable before bootstrap.php, which needs a config file to exist.
  */
 if (!function_exists('lgb_is_installed')) {
     function lgb_is_installed(): bool
@@ -90,10 +85,8 @@ if (!function_exists('lgb_is_installed')) {
 }
 
 /**
- * Base URL is derived at request time (protocol + host + install
- * subdirectory) rather than hardcoded, so the same codebase works whether
- * it's installed at the domain root or in a subdirectory. Config can still
- * override it explicitly for reverse-proxy/CDN setups.
+ * The install's base URL, derived from the current request. Ignores the
+ * configured override; see lgb_base_url() for that.
  */
 if (!function_exists('lgb_detect_base_url')) {
     function lgb_detect_base_url(): string
@@ -104,17 +97,8 @@ if (!function_exists('lgb_detect_base_url')) {
         $host = lgb_request_host();
         $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
 
-        // dirname(SCRIPT_NAME) alone is only correct for a request to
-        // LGB_ROOT/index.php. A request to admin/*.php or install/index.php
-        // sits one directory level below the actual application root, so
-        // using it as-is silently treated "admin/" (or "install/") as the
-        // base URL for anything computed from those pages — the "View
-        // Guestbook" admin nav link and reply-notification emails built
-        // from admin/entries.php, for two real examples. Correct for this
-        // by measuring how many directory levels the running script sits
-        // below LGB_ROOT on disk and stripping that many segments off the
-        // request path, so the result is the actual site root regardless
-        // of which entry point made the call.
+        // Scripts in admin/ and install/ sit below the site root, so strip as
+        // many path segments as the script is levels below LGB_ROOT on disk.
         $scriptRealDir = realpath(dirname($_SERVER['SCRIPT_FILENAME'] ?? ''));
         $appRealRoot = realpath(LGB_ROOT);
 

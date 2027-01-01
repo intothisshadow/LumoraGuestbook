@@ -3,30 +3,13 @@
 declare(strict_types=1);
 
 /**
- * Opt-in, off-by-default anonymous install counter (TODO.md LGB-032). When
- * enabled, sends a minimal, non-identifying ping — install UUID, Guestbook
- * version, PHP version, and nothing else — to a dedicated endpoint that is
- * completely separate from UpdateService's release-check source (the GitHub
- * Releases API), so enabling/disabling one never silently affects the
- * other.
+ * Opt-in anonymous install counter, off by default.
  *
- * Privacy: no domain, site title, admin email, entry content, or visitor
- * data is ever sent. The install UUID is a randomly generated identifier
- * with no relation to any other value stored by Lumora Guestbook; there is
- * no way to correlate it back to a specific site from the ping payload
- * alone.
+ * Sends only a random install ID, the Guestbook version and the PHP version:
+ * once when enabled, then about monthly. Never add anything that could
+ * identify a site, its owner or its visitors.
  *
- * Ping cadence: fires once immediately when the feature is enabled (see
- * admin/settings.php), then at most roughly monthly thereafter. It never
- * fires on a routine page load beyond a cheap config/timestamp comparison —
- * maybeSendPing() is called from every admin page load (see
- * admin/includes/layout.php's admin_header()), but the network request
- * itself is skipped unless the feature is enabled AND the interval has
- * actually elapsed.
- *
- * Failure handling: every failure mode (disabled, DB error, network error,
- * malformed response) is swallowed silently. This feature must never
- * produce a user-facing error or block any admin action.
+ * Failures are ignored on purpose; this must never block an admin action.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -43,26 +26,19 @@ namespace LumoraGuestbook\Services;
 
 final class InstallPingService
 {
-    /**
-     * Dedicated anonymous-install-count endpoint. Deliberately distinct
-     * from UpdateService's release-check source (the GitHub Releases API)
-     * — the two features must stay fully independent.
-     */
     private const ENDPOINT = 'https://coding.unloved-heart.net/lumoraguestbook/install-tracking-server/ping.php';
 
-    /** Minimum interval between pings once enabled (~30 days). */
+    /** Seconds (30 days). */
     private const PING_INTERVAL = 2592000;
 
-    /** HTTP request timeout in seconds. */
+    /** Seconds. */
     private const FETCH_TIMEOUT = 5;
 
-    /** Config key — opt-in toggle. Stored as '1'/'0'; default off. */
     private const CFG_ENABLED = 'install_ping_enabled';
 
-    /** Config key — randomly generated install identifier. */
     private const CFG_UUID = 'install_uuid';
 
-    /** Config key — Unix timestamp of the last ping attempt (sent or failed). */
+    /** Time of the last attempt, whether or not it succeeded. */
     private const CFG_LAST_SENT_AT = 'install_ping_last_sent_at';
 
     private function __construct()
@@ -76,11 +52,6 @@ final class InstallPingService
         return GuestbookConfig::get(self::CFG_ENABLED, '0') === '1';
     }
 
-    /**
-     * Return the persisted install UUID, generating and persisting a new
-     * one on first call if none exists yet. The UUID is generated once and
-     * reused for the lifetime of the installation.
-     */
     public static function getOrCreateUuid(): string
     {
         $uuid = trim(GuestbookConfig::get(self::CFG_UUID, ''));
@@ -92,18 +63,14 @@ final class InstallPingService
         try {
             GuestbookConfig::set(self::CFG_UUID, $uuid);
         } catch (\Throwable) {
-            // Non-fatal — if the write failed to persist, the next call
-            // will simply generate (and attempt to persist) a new one.
+            // Not fatal: the next call generates a new one.
         }
 
         return $uuid;
     }
 
     /**
-     * Called on every admin page load (admin_header()). A cheap no-op in
-     * the overwhelming majority of calls: returns immediately when the
-     * feature is disabled, and only performs the actual network request
-     * when the ping interval has elapsed since the last attempt.
+     * Cheap enough to call on every admin page load.
      */
     public static function maybeSendPing(): void
     {
@@ -120,15 +87,8 @@ final class InstallPingService
     }
 
     /**
-     * Perform the actual network request and record the attempt timestamp
-     * regardless of outcome, so a persistently unreachable endpoint is
-     * retried on the next monthly interval rather than on every subsequent
-     * page load.
-     *
-     * Public (rather than folded into maybeSendPing()) so admin/settings.php
-     * can trigger an immediate first ping the moment the feature is
-     * switched on, instead of waiting for the next admin page load to
-     * notice the interval has elapsed.
+     * Sends immediately, ignoring the interval. Failed attempts are recorded
+     * too, so an unreachable endpoint isn't retried on every page load.
      */
     public static function sendPing(): void
     {
@@ -156,11 +116,7 @@ final class InstallPingService
             ],
         ]);
 
-        // Temporarily install a no-op error handler so a failed connection
-        // does not write an E_WARNING to the PHP error log — this is a
-        // best-effort, fire-and-forget ping with no retry logic beyond the
-        // next scheduled interval, so a network failure is an entirely
-        // expected, non-exceptional outcome.
+        // A failed connection is expected here and not worth logging.
         set_error_handler(static function (): bool {
             return true;
         });
@@ -170,7 +126,6 @@ final class InstallPingService
             restore_error_handler();
         }
 
-        // Record the attempt regardless of success/failure.
         try {
             GuestbookConfig::set(self::CFG_LAST_SENT_AT, (string) time());
         } catch (\Throwable) {

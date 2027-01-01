@@ -1,9 +1,7 @@
 /*
- * Lumora Guestbook — Admin panel stylesheet
+ * Lumora Guestbook - Admin panel stylesheet
  *
- * Not part of the public theme system (see CLAUDE.md Theme Philosophy) —
- * the admin UI keeps one consistent, accessible look regardless of which
- * public theme is active.
+ * Not affected by the public theme.
  */
 
 :root {
@@ -155,13 +153,8 @@ h2:first-of-type { border-top: none; padding-top: 0; }
 .lgba-reply-form { flex-direction: column; align-items: stretch !important; width: 100%; max-width: 400px; }
 .lgba-reply-form textarea { min-height: 5rem; padding: .4rem; border-radius: .35rem; border: 1px solid var(--lgba-border); background: var(--lgba-bg); color: var(--lgba-text); }
 
-/* The `button` rule below sets `display: inline-block` on every button,
-   which (author styles always beat the UA stylesheet, regardless of
-   selector specificity) silently defeats the browser's native
-   `[hidden] { display: none }` rule for any button toggled via the
-   `hidden` attribute/property. Restated explicitly here so conditionally
-   shown/hidden buttons (Resume/Rollback on the Updates page, etc.) actually
-   hide. */
+/* Needed because the display value on buttons below overrides the browser's
+   own rule for the hidden attribute. */
 [hidden] { display: none !important; }
 
 button, .lgba-button, .lgba-button-danger {
@@ -205,9 +198,7 @@ button, .lgba-button, .lgba-button-danger {
 .lgba-checkbox input { width: auto; }
 .lgba-hint { color: var(--lgba-muted); font-weight: normal; }
 
-/* Scrolls the table itself horizontally on a narrow screen instead of
-   forcing the whole page to scroll sideways — .lgba-table stays a real
-   `<table>` (no display:table-breaking tricks), only its wrapper scrolls. */
+/* Wraps a table so that only the table scrolls sideways on narrow screens. */
 .lgba-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 .lgba-table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
@@ -288,7 +279,7 @@ button, .lgba-button, .lgba-button-danger {
 
 .lgba-status-table .lgba-status-icon { width: 1.75rem; text-align: center; }
 
-/* ── Dashboard page ───────────────────────────────────────── */
+/* -- Dashboard page ----------------------------------------- */
 .lgba-stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -316,7 +307,7 @@ button, .lgba-button, .lgba-button-danger {
 .lgba-stat-label { font-size: .8rem; color: var(--lgba-muted); }
 .lgba-stat-card-attention .lgba-stat-label { color: var(--lgba-warning-text); }
 
-/* ── Updates page ─────────────────────────────────────────── */
+/* -- Updates page ------------------------------------------- */
 .lgba-summary-card {
   background: var(--lgba-surface);
   border: 1px solid var(--lgba-border);
@@ -368,10 +359,7 @@ button, .lgba-button, .lgba-button-danger {
 .lgba-release-notes-toggle summary { cursor: pointer; font-weight: 600; }
 .lgba-release-notes-toggle summary:hover { color: var(--lgba-accent); }
 
-/* Capped and independently scrollable so a long release (this project's
-   own v0.2.0 notes are a good example) can't push the rest of the Updates
-   page — Update Settings, System Status, Update History — far down the
-   page just to make room for notes an admin usually only skims once. */
+/* Limited height so long notes don't push the rest of the page down. */
 .lgba-release-notes {
   margin-top: .5rem;
   font-size: .9rem;
@@ -380,10 +368,7 @@ button, .lgba-button, .lgba-button-danger {
   padding: .75rem;
   border: 1px solid var(--lgba-border);
   border-radius: .375rem;
-  /* Same surface as the enclosing .lgba-release-card, not --lgba-bg — a
-     nested <pre> block (below) uses --lgba-bg specifically so it stands
-     out against its surroundings, which only works if this box isn't
-     already that same color. */
+  /* Not --lgba-bg, so code blocks inside stand out. */
   background: var(--lgba-surface);
 }
 .lgba-release-notes p { margin: 0 0 .6rem; }

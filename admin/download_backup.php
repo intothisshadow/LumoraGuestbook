@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Streams a Full Backup ZIP to the browser. Backups live under
- * storage/updates/full-backups/, which is denied all direct HTTP access
- * (see storage/.htaccess) — this is the only sanctioned way to actually
- * retrieve one, gated behind admin auth plus the owner role, since a
- * backup contains the full database (including admin password hashes)
- * and config.php.
+ * Sends a full backup ZIP to the browser; the folder itself is blocked from
+ * direct access. Owner only, because a backup contains config.php and the
+ * whole database, including password hashes.
  *
  * @package LumoraGuestbook
  * @subpackage Update

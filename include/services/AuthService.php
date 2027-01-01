@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Admin authentication: login, logout, session state, and account
- * creation. Multi-admin from the start (owner + admin roles) even though a
- * single-owner fanlisting is the common case.
+ * Admin authentication: login, sessions, accounts, and password resets.
  *
  * @package LumoraGuestbook
  * @subpackage Admin
@@ -25,29 +23,16 @@ final class AuthService
 {
     private const SESSION_KEY = 'lgb_admin';
 
-    /** How long a "remember me" token, and its cookie, stays valid. */
     private const REMEMBER_TOKEN_TTL_DAYS = 30;
 
-    /** Password reset links are valid for this long after being requested. */
     private const RESET_TOKEN_TTL_MINUTES = 60;
 
-    /**
-     * A second reset request for the same account is rejected while an
-     * unexpired token from a request this recent still exists — a basic
-     * rate limit against using the request form to spam an admin's inbox.
-     * There's no separate "requested_at" column, so this is derived from
-     * how much of the token's TTL is still left: a token with more than
-     * (TTL - window) minutes left on it must have been issued within the
-     * last `window` minutes.
-     */
+    /** Stops the reset form from being used to flood an admin's inbox. */
     private const RESET_REQUEST_RATE_LIMIT_MINUTES = 5;
 
     /**
-     * Admin login is rate-limited per IP (LGB-SEC-002), not per username —
-     * brute-forcing any account from one address is blocked the same way,
-     * and this can't be used to enumerate which usernames exist. A handful
-     * of attempts within a short window is enough to allow a genuine typo
-     * or two without meaningfully slowing down an actual attacker.
+     * Limited per IP, not per username, so the lockout can't reveal which
+     * usernames exist.
      */
     private const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
     private const LOGIN_RATE_LIMIT_WINDOW_MINUTES = 15;
@@ -57,13 +42,8 @@ final class AuthService
     }
 
     /**
-     * Suffixed with a short hash of this install's own app_key rather than
-     * a fixed literal — two independent Guestbook installs on the same
-     * domain (LGB-028) would otherwise both use the exact same cookie
-     * name, and even with the session cookie now install-scoped too
-     * (bootstrap.php's session_name + lgb_cookie_path()), a shared
-     * "remember me" cookie name would still let the second install's
-     * login silently evict the first's persistent token.
+     * Unique per install, so two installs on one domain don't overwrite each
+     * other's cookie.
      */
     private static function rememberCookieName(): string
     {
@@ -91,8 +71,7 @@ final class AuthService
 
         self::clearFailedLoginAttempts($ip);
 
-        // A new session ID on every successful login prevents session
-        // fixation regardless of how the pre-login session was obtained.
+        // Prevents session fixation.
         session_regenerate_id(true);
 
         $_SESSION[self::SESSION_KEY] = [
@@ -110,13 +89,8 @@ final class AuthService
     }
 
     /**
-     * True once $ip has LOGIN_RATE_LIMIT_MAX_ATTEMPTS or more recorded
-     * failures within the last LOGIN_RATE_LIMIT_WINDOW_MINUTES. A
-     * whitelisted IP (see SpamService) is never rate-limited — the same
-     * "the admin's own connection can never be blocked" guarantee that
-     * already applies to spam bans. An IP that fails to parse (malformed
-     * REMOTE_ADDR) fails open rather than locking out every visitor from
-     * behind whatever produced it.
+     * Whitelisted IPs are never limited. An unparseable IP is allowed through
+     * rather than locking out everyone who shares it.
      */
     public static function isRateLimited(string $ip): bool
     {
@@ -140,12 +114,7 @@ final class AuthService
     }
 
     /**
-     * Records one failed attempt against $ip's shared lockout history.
-     * Public (not just called from attemptLogin()) because
-     * reset-password.php — the unauthenticated emergency password
-     * reset — deliberately reuses this same lockout rather than keeping a
-     * separate one, since both are equally sensitive unauthenticated admin
-     * auth surfaces.
+     * Public because reset-password.php shares the login lockout.
      */
     public static function recordFailedLoginAttempt(string $ip): void
     {
@@ -161,11 +130,8 @@ final class AuthService
     }
 
     /**
-     * Clears $ip's failure history on a successful login (or successful
-     * emergency reset — see recordFailedLoginAttempt()'s docblock) — a
-     * legitimate admin who mistyped a few times isn't left partway toward
-     * a lockout the next time they need in, and the table stays small
-     * without needing a scheduled prune job.
+     * Called after a success. This is also what keeps the table small, since
+     * there is no scheduled cleanup.
      */
     public static function clearFailedLoginAttempts(string $ip): void
     {
@@ -178,11 +144,7 @@ final class AuthService
     }
 
     /**
-     * Ends the current device's session and, if a "remember me" cookie is
-     * present, revokes just that one token — other devices the admin is
-     * remembered on stay logged in. Changing your password instead calls
-     * clearRememberTokens() to end every remembered device at once; see
-     * that method's docblock for why this isn't the same operation.
+     * Signs out this device only; other remembered devices stay signed in.
      */
     public static function logout(): void
     {
@@ -198,12 +160,8 @@ final class AuthService
     }
 
     /**
-     * Creates a new persistent "remember me" token for $adminId and
-     * returns the raw selector/validator pair — the only place the raw
-     * validator ever exists outside the browser cookie (only its SHA-256
-     * hash is stored). The caller is responsible for actually setting the
-     * cookie (see admin/index.php and setRememberCookie()); this method
-     * only touches the database.
+     * Returns the raw pair for setRememberCookie(). Only a hash of the
+     * validator is stored.
      *
      * @return array{selector: string, validator: string}
      */
@@ -227,14 +185,9 @@ final class AuthService
     }
 
     /**
-     * Validates a selector/validator pair against lgb_remember_tokens and,
-     * on success, rebuilds the admin session — session_regenerate_id(),
-     * same as attemptLogin(). The consumed token is always deleted first
-     * (single-use), then a fresh one is issued and its cookie set,
-     * limiting how long any one cookie value stays useful even if it's
-     * later stolen unnoticed. A selector that matches but a validator
-     * that doesn't is treated as evidence of theft: every token for that
-     * admin is revoked immediately, not just the one that failed.
+     * Tokens are single-use and replaced on each login, which limits how long
+     * a stolen cookie works. A known selector with the wrong validator is
+     * treated as theft and revokes all of that admin's tokens.
      */
     public static function attemptRememberLogin(string $selector, string $validator): bool
     {
@@ -288,12 +241,8 @@ final class AuthService
     }
 
     /**
-     * Bootstrap-time entry point, called once per request before any
-     * page-level require-login check runs. Reads the remember-me cookie
-     * (if any), validates its shape before ever touching the database,
-     * and hands a well-formed pair to attemptRememberLogin(). Clears a
-     * malformed or rejected cookie either way, so a bad value doesn't
-     * keep getting retried on every subsequent request.
+     * Clears a malformed or rejected cookie so it isn't retried on every
+     * request.
      */
     public static function checkRememberCookie(): void
     {
@@ -316,13 +265,6 @@ final class AuthService
         }
     }
 
-    /**
-     * Sets the actual "remember me" cookie for a selector/validator pair
-     * returned by createRememberToken() — kept separate from that method
-     * so a caller with no request/response context (nothing in
-     * AuthService itself needs this outside attemptRememberLogin()'s own
-     * rotation) isn't forced to touch cookies.
-     */
     public static function setRememberCookie(string $selector, string $validator): void
     {
         setcookie(self::rememberCookieName(), $selector . ':' . $validator, [
@@ -348,12 +290,7 @@ final class AuthService
     }
 
     /**
-     * Revokes every "remember me" token for $adminId — called when a
-     * password changes (every remembered device should be signed out,
-     * not just whichever one is currently making the request) and
-     * internally by attemptRememberLogin() when a validator mismatch
-     * signals possible token theft. Deliberately broader than logout(),
-     * which only ever removes the current device's single token.
+     * Forgets every remembered device, unlike logout().
      */
     public static function clearRememberTokens(int $adminId): void
     {
@@ -402,11 +339,7 @@ final class AuthService
     }
 
     /**
-     * Every admin username, oldest account first — used by
-     * reset-password.php (the unauthenticated emergency reset) purely to
-     * remind whoever reaches that page which accounts exist, since this
-     * project is multi-admin and FanUpdate-style scripts of this kind
-     * historically assumed a single admin.
+     * Oldest account first.
      *
      * @return list<string>
      */
@@ -418,12 +351,8 @@ final class AuthService
     }
 
     /**
-     * Sets $username's password directly, with no reset token involved —
-     * used only by reset-password.php, the unauthenticated emergency
-     * reset page whose trust model is filesystem access (see that file's
-     * docblock), not a token. Returns false if no admin has that
-     * username, otherwise delegates to updatePassword() for the actual
-     * write (hashing, remember-token revocation).
+     * Needs no reset token, so only reset-password.php may use it. Returns
+     * false when no admin has that username.
      */
     public static function resetPasswordForUsername(string $username, string $newPassword): bool
     {
@@ -470,11 +399,8 @@ final class AuthService
     }
 
     /**
-     * Changes an already-authenticated admin's own password. The caller is
-     * responsible for verifying the current password first — this method
-     * only performs the write. Also revokes every "remember me" token for
-     * this admin: a changed password should end every remembered device
-     * at once, not leave old ones still able to sign back in silently.
+     * Does not check the current password; callers must. Also signs out every
+     * remembered device.
      */
     public static function updatePassword(int $adminId, string $newPassword): void
     {
@@ -494,12 +420,8 @@ final class AuthService
     }
 
     /**
-     * Looks up an admin by username or email and, if found, emails a
-     * single-use password reset link. Always returns the same generic
-     * "if that account exists" outcome regardless of whether a match was
-     * found or a request was already recently made — this must never
-     * become a way to enumerate valid admin usernames/emails or to spam an
-     * account's inbox.
+     * Returns nothing whatever the outcome, so the form can't be used to find
+     * out which accounts exist.
      */
     public static function requestPasswordReset(string $usernameOrEmail): void
     {
@@ -538,15 +460,14 @@ final class AuthService
             return false;
         }
 
+        // The request time isn't stored, so derive it from the time left.
         $minutesRemaining = (strtotime($resetExpiresAt) - time()) / 60;
 
         return $minutesRemaining > (self::RESET_TOKEN_TTL_MINUTES - self::RESET_REQUEST_RATE_LIMIT_MINUTES);
     }
 
     /**
-     * Generates a fresh single-use reset token for $adminId, stores its
-     * hash + expiry, and returns the raw token. Only the SHA-256 hash is
-     * ever persisted; the raw token exists solely in the return value.
+     * Returns the raw token. Only its hash is stored.
      */
     private static function issueResetToken(int $adminId): string
     {
@@ -562,9 +483,7 @@ final class AuthService
     }
 
     /**
-     * Checks a reset token's validity (existence + not expired) without
-     * consuming it — used to decide whether to show the new-password form
-     * at all before the admin has typed anything.
+     * Checks a token without using it up.
      */
     public static function isValidResetToken(string $token): bool
     {
@@ -580,11 +499,8 @@ final class AuthService
     }
 
     /**
-     * Validates a reset token (existence + not expired), sets the new
-     * password, and clears the reset columns so the token is single-use.
-     * Returns false for an invalid, expired, or already-used token without
-     * distinguishing which — same enumeration-avoidance principle as
-     * requestPasswordReset().
+     * Returns false for an invalid, expired or used token, deliberately
+     * without saying which.
      */
     public static function resetPassword(string $token, string $newPassword): bool
     {
@@ -608,9 +524,6 @@ final class AuthService
             ['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $admin['id']]
         );
 
-        // Same reasoning as updatePassword(): a reset should end every
-        // remembered device, not just leave old "remember me" tokens
-        // (issued under the now-replaced password) still valid.
         self::clearRememberTokens((int) $admin['id']);
 
         return true;

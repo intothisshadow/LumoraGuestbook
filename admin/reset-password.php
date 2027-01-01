@@ -3,11 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Password reset landing page, reached via the link emailed by
- * AuthService::requestPasswordReset(). Shows a generic "link no longer
- * valid" message for a missing, expired, or already-used token rather than
- * distinguishing which — same enumeration-avoidance principle as the
- * request step.
+ * Page opened from the emailed password reset link. Missing, expired and used
+ * links all get the same message on purpose.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

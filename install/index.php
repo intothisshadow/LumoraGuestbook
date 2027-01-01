@@ -3,15 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Installer wizard. Tests the DB connection, creates the schema, seeds
- * default settings, creates the first admin account, and writes
- * config/config.php. Runs before bootstrap.php exists a config file, so it
- * loads only the specific classes it needs directly rather than going
- * through the full autoloader.
+ * Installer. Loads the classes it needs directly because bootstrap.php
+ * requires a config file that doesn't exist yet.
  *
- * Per CLAUDE.md, this directory must be deleted (or otherwise locked down)
- * after a successful install so it never sits on a deployed site as a
- * security surface — see deleteInstallerDirectory() below.
+ * This directory must be deleted after installing; anyone who can reach it
+ * could try to reinstall the guestbook.
  *
  * @package LumoraGuestbook
  * @subpackage Install
@@ -44,9 +40,8 @@ use LumoraGuestbook\Services\GuestbookConfig;
 
 session_start();
 
-// Handled first and unconditionally: once install/config.php exists and
-// is marked installed, the "already installed" branch below would
-// otherwise intercept this request before the deletion ever ran.
+// Must come before the "already installed" check, which would otherwise catch
+// this request first.
 if (isset($_GET['finish']) && $_GET['finish'] === '1') {
     if (!lgb_csrf_verify($_GET['csrf_token'] ?? null)) {
         http_response_code(403);
@@ -75,11 +70,7 @@ $formValues = [
     'db_pass' => '',
     'site_title' => 'My Guestbook',
     'website_title' => 'My Website',
-    // Pre-filled from the request that loaded this page — the common case
-    // is a guestbook installed under the same domain as the site it
-    // belongs to. Just a starting value: a POST below overwrites it like
-    // every other field, so it stays fully editable for a guestbook
-    // hosted on a different domain than the site it's attached to.
+    // A guess: the guestbook usually shares a domain with its website.
     'website_url' => lgb_detect_base_url(),
     'admin_username' => '',
     'admin_email' => '',
@@ -176,10 +167,8 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
     GuestbookDB::configure($dbConfig);
     $pdo = GuestbookDB::connection();
 
-    // Runs every migration in order (not just 001_initial_schema.sql) so a
-    // fresh install always ends up with the exact same schema an existing
-    // install would reach via UpdaterService::stageMigrate() — including
-    // columns/tables added by later migrations such as 003_admin_email.sql.
+    // Runs every migration so a new install gets the same schema as an
+    // updated one.
     $pdo->exec('CREATE TABLE IF NOT EXISTS `lgb_migrations` (
         `filename` VARCHAR(255) NOT NULL,
         `applied_at` DATETIME NOT NULL,
@@ -210,12 +199,8 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
 
     $appKey = bin2hex(random_bytes(32));
 
-    // Suffixed with a short hash of this install's own app_key rather than
-    // left as a fixed literal — two independent Guestbook installs on the
-    // same domain (e.g. a production site and a /demo/ subdirectory,
-    // LGB-028) would otherwise both use the exact same session cookie
-    // name, so the browser only keeps one login at a time and logging
-    // into the second silently signs the first back out.
+    // Unique per install, so logging in to one guestbook doesn't sign the
+    // admin out of another on the same domain.
     $sessionName = 'LGB_SESSION_' . substr(hash('crc32b', $appKey), 0, 8);
 
     $configContents = "<?php\n\ndeclare(strict_types=1);\n\nreturn [\n"
@@ -245,27 +230,12 @@ function runInstall(array $dbConfig, array $formValues, string $adminPassword): 
 }
 
 /**
- * Deletes every file the installer wizard itself introduced, then the now
- * -empty install/ directory itself. Called only from the "Finish" button
- * on the success page (a second request), never automatically on install —
- * deleting mid-request the file that's still executing is avoidable
- * complexity for no real benefit when a confirm click is one extra step.
- *
- * Removing __DIR__ itself (not just its contents) matters: leaving the
- * directory behind, even empty, keeps `is_dir(LGB_INSTALL_DIR)` true, so
- * admin_installer_warning() keeps showing forever and its "Go to the
- * installer" link points at a now-permanently-403 empty directory (root
- * .htaccess sets `Options -Indexes`, and an index-less directory with
- * indexing off is a 403 in Apache, not a 404) with no page left inside it
- * to fix that from.
+ * The directory itself must go too: the admin warning checks for it, and an
+ * empty one would leave that warning with a link that leads nowhere.
  */
 function deleteInstallerDirectory(): void
 {
-    // rmdir()/unlink() emit an E_WARNING (not an exception) on failure —
-    // this runs right before a redirect, so letting that print directly
-    // would pollute the response body and risk a "headers already sent"
-    // failure on the header() call that follows. A temporary handler logs
-    // it instead, without the `@` suppression CLAUDE.md rules out.
+    // A printed warning would break the redirect that follows, so log it.
     set_error_handler(static function (int $severity, string $message): bool {
         error_log('Lumora Guestbook installer: ' . $message);
 
@@ -390,12 +360,8 @@ function installerSuccessPage(): void
 }
 
 /**
- * Reached both directly (revisiting install/ after installing) and via
- * the admin panel's "install/ is still present" warning
- * (admin/includes/layout.php) — either way, the installer directory not
- * having been removed yet is the actual problem to solve here, so this
- * page offers the same "Finish & Remove Installer" action the success
- * page does rather than just describing the fix in prose.
+ * The admin panel's warning links here, so this page must offer the button
+ * that removes the installer.
  */
 function installerAlreadyInstalledPage(): void
 {

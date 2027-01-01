@@ -3,12 +3,8 @@
 declare(strict_types=1);
 
 /**
- * One-click handler for admin_reset_script_warning()'s "Delete it now"
- * link — deletes LGB_ROOT/reset-password.php (the emergency,
- * no-login-required password reset) once an admin is done with it. Safe
- * to require login here even though reset-password.php itself never
- * checks one: unlike that page, this one only exists to be reached by an
- * admin who is already authenticated.
+ * Deletes the emergency reset-password.php from the guestbook root. Unlike
+ * that script, this page requires a login.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

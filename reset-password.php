@@ -3,25 +3,13 @@
 declare(strict_types=1);
 
 /**
- * Emergency admin password reset. Open this file directly in a browser —
- * no login required — when an admin password is lost and there's no
- * working way to reach it through the normal "Forgot password?" flow
- * (admin/forgot-password.php), e.g. outbound mail isn't configured on
- * this host.
+ * Emergency admin password reset, for hosts where the emailed "Forgot
+ * password?" link can't be used.
  *
- * Trust model: identical to install/index.php. Reaching this file at all
- * already means whoever is doing so has filesystem access next to
- * config/config.php (FTP/file manager) — that IS the authentication here,
- * the same way running the installer is. There is no separate identity
- * check to perform beyond picking which existing admin account to reset.
- * The IP lockout below (shared with AuthService::isRateLimited(), the
- * same one the login form uses) only slows down someone probing this
- * file's URL who does NOT have that access.
- *
- * Deletes itself after a successful reset, the same way install/index.php
- * deletes install/ after a successful install, so it doesn't sit on the
- * server afterward as a standing, unauthenticated way to overwrite an
- * admin password.
+ * No login is required: as with the installer, being able to upload this file
+ * is the authentication. It deletes itself after a successful reset so it
+ * doesn't remain as an open way in. The shared login lockout only slows down
+ * someone probing the URL.
  *
  * @package LumoraGuestbook
  * @subpackage Admin

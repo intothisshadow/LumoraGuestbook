@@ -3,12 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Admin update page: shows the current version and latest known GitHub
- * release, lets the owner check for updates, configure the source
- * repository, and run an update via GitHub or a manually uploaded ZIP.
- * The actual staged pipeline is driven client-side (assets/update.js)
- * against the AJAX endpoints — this page only renders the shell and
- * initial state.
+ * Update page. It only shows the current state and saves settings;
+ * assets/update.js runs the update itself through the AJAX endpoints.
  *
  * @package LumoraGuestbook
  * @subpackage Update
@@ -60,9 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'update_
                 'update_auto_check' => $autoCheck,
             ];
 
-            // The token field is never re-rendered with its actual value
-            // (see below) — an empty submission means "leave it as is",
-            // not "clear it". Clearing requires the explicit checkbox.
+            // The saved token is never shown in the form, so an empty field
+            // means "keep it". Clearing it needs the checkbox.
             if ($token !== '') {
                 $settingsToSave['update_github_token'] = $token;
             } elseif (($_POST['update_github_token_clear'] ?? '') === '1') {

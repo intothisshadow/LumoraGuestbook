@@ -3,15 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Staged self-update pipeline: preflight, download, verify, backup,
- * extract, validate, replace, migrate, cleanup. Each stage is a separate
- * method so the admin UI can drive them one AJAX call at a time with
- * visible progress, matching Lumora Gallery's UpdaterService. Scoped down
- * for Guestbook's much smaller footprint: no plugin/theme-preservation
- * options, no obsolete-file manifest tracking, and file rollback is not
- * implemented (only config + database are restored on failure) — the
- * same limitation Gallery's updater documents, carried over deliberately
- * rather than half-building a feature this project can't yet verify works.
+ * Staged self-update pipeline, run one stage per AJAX call so the admin sees
+ * progress.
+ *
+ * Rollback restores config.php and the database only, not replaced files.
+ * Files dropped by a newer release are not removed.
  *
  * @package LumoraGuestbook
  * @subpackage Update
@@ -41,17 +37,12 @@ final class UpdaterService
     private const MIN_FREE_DISK_BYTES = 30 * 1024 * 1024;
 
     /**
-     * Deliberately not ";\n" — ordinary guestbook message text can contain
-     * that exact sequence, which would otherwise split a backup dump mid
-     * statement. This string is specific enough that a visitor's message
-     * landing on it by accident is not a realistic concern; a visitor
-     * deliberately typing it could make a rollback restore incompletely,
-     * but couldn't inject SQL (values are still PDO::quote()-escaped
-     * independently of this split).
+     * Not ";\n", which ordinary messages can contain. A message containing
+     * this exact string would still make a rollback stop partway.
      */
     private const BACKUP_STATEMENT_DELIMITER = '--LGB-BACKUP-STATEMENT-BREAK--';
 
-    /** Stages that have started touching the live install — rollback is only offered once one of these has begun. */
+    /** Stages that change the live install; rollback is offered from here on. */
     private const DESTRUCTIVE_STAGES = ['replace', 'migrate', 'cleanup'];
 
     private function __construct()
@@ -116,11 +107,8 @@ final class UpdaterService
     }
 
     /**
-     * A standing diagnostic view, distinct from stagePreflight() — that
-     * method only runs as part of an actual update session and requires a
-     * lock to exist first. This can be checked any time, with no session
-     * required, so an admin can spot a problem (e.g. a full disk) before
-     * it ever gets in the way of an update.
+     * Can run at any time, unlike stagePreflight(), which needs an update
+     * session.
      *
      * @return list<array{label: string, ok: bool, detail: string}>
      */
@@ -174,16 +162,8 @@ final class UpdaterService
     }
 
     /**
-     * A standing, read-only view of the schema/migration state for the
-     * Updates page summary card — distinct from stageMigrate() itself,
-     * which mutates the database and only ever runs mid-update.
-     * `total`/`pending` are only knowable while install/migrations/
-     * happens to still be on disk. That is **not** the normal state for
-     * this project: install/ deletes itself after a successful install
-     * (see CLAUDE.md's "Never Run the Installer Against the Live Source
-     * Tree"), so on a properly locked-down site both come back null
-     * rather than a false "up to date"/"N pending" claim this method has
-     * no way to actually verify.
+     * `total` and `pending` are normally null: they can only be counted while
+     * install/ still exists, and it is removed after installing.
      *
      * @return array{applied: int, total: int|null, pending: int|null}
      */
@@ -192,12 +172,8 @@ final class UpdaterService
         $pdo = GuestbookDB::connection();
         $tableExists = (bool) $pdo->query("SHOW TABLES LIKE 'lgb_migrations'")->fetchColumn();
 
-        // No tracking table yet means either a pre-tracking install (the
-        // baseline schema is definitely applied, since the app is running
-        // at all) or install/ has already been removed and there is
-        // nothing left to enumerate — either way, at least the baseline
-        // migration is in place, matching stageMigrate()'s own backfill
-        // assumption.
+        // Without a tracking table, the app running at all means the first
+        // migration was applied.
         $applied = $tableExists
             ? (int) $pdo->query('SELECT COUNT(*) FROM lgb_migrations')->fetchColumn()
             : 1;
@@ -213,10 +189,8 @@ final class UpdaterService
     }
 
     /**
-     * Dispatches a single named stage, used by the AJAX endpoint. Returns
-     * a uniform result shape and never lets an exception escape — a
-     * failure is reported as data, not a 500, so the client-side progress
-     * UI can show it and offer rollback/abort.
+     * Never throws: a failure is returned as data so the page can show it and
+     * offer to roll back or abort.
      *
      * @return array{success: bool, stage: string, message: string, done: bool}
      */
@@ -262,9 +236,7 @@ final class UpdaterService
     }
 
     /**
-     * Starts a new update session targeting a specific release (from
-     * UpdateService's cached status) and writes the initial lock file.
-     * Called once, before the first `runStage('preflight')` call.
+     * Starts an update session. Call once, before the first stage.
      *
      * @param array{version: string, download_url: string|null, download_name: string|null, sha256_url: string|null} $release
      */
@@ -282,14 +254,11 @@ final class UpdaterService
             'source' => 'github',
             'version' => $release['version'],
             'download_url' => $release['download_url'],
-            // Both values trace back to GitHub release data, which this app
-            // doesn't control and shouldn't trust in a filesystem path.
+            // Comes from GitHub, so don't trust it in a file path.
             'download_name' => UpdateInputGuard::archiveName($release['download_name'] ?? '')
                 ?? self::archiveFilename($release['version']),
             'sha256_url' => $release['sha256_url'],
-            // Not knowable from GitHub's release metadata alone — populated
-            // once stageValidate() has extracted and read the release's own
-            // version.php out of the downloaded archive.
+            // GitHub doesn't report this; stageValidate() fills it in.
             'min_php_required' => null,
             'started_at' => time(),
             'last_stage' => null,
@@ -300,11 +269,8 @@ final class UpdaterService
     }
 
     /**
-     * Manual-ZIP-upload entry point. Validates and stages the uploaded
-     * file, then writes a lock equivalent to what begin() would for a
-     * GitHub release — everything from the download stage onward runs the
-     * same code either way, since download() just finds the archive
-     * already in place and skips re-fetching it.
+     * Starts an update session from an uploaded ZIP. The download stage then
+     * finds the archive already in place, so later stages are the same.
      *
      * @param array{tmp_name: string, name: string, error: int, size: int} $file
      */
@@ -396,8 +362,8 @@ final class UpdaterService
     }
 
     /**
-     * Path of an archive inside storage/updates/. The name comes from the
-     * lock file or release data, so it is re-validated here.
+     * The name comes from the lock file or release data, so it is checked
+     * again here.
      *
      * @psalm-taint-escape file
      * @psalm-taint-escape ssrf
@@ -416,12 +382,8 @@ final class UpdaterService
     }
 
     /**
-     * Reads `version` and `min_php` out of a version.php file's raw source
-     * via regex — deliberately never `include`d/executed, since the file
-     * comes from an uploaded or downloaded archive that hasn't been
-     * validated yet at the point this is normally called. `min_php` is
-     * optional in that convention (older releases won't have it), so a
-     * missing match is not an error.
+     * Reads version.php as text and never runs it, because the archive isn't
+     * trusted yet. Older releases have no `min_php`.
      *
      * @return array{version: string|null, min_php: string|null}
      */
@@ -465,10 +427,6 @@ final class UpdaterService
             throw new RuntimeException('PHP 8.3 or newer is required (running ' . PHP_VERSION . ').');
         }
 
-        // LGB_ROOT is this application's own running directory, so it's
-        // always a valid, accessible path — disk_free_space() failing here
-        // isn't a realistic case, but no @ suppression regardless (see
-        // CLAUDE.md's Error Handling section).
         $free = disk_free_space(LGB_ROOT);
         if ($free !== false && $free < self::MIN_FREE_DISK_BYTES) {
             throw new RuntimeException('Not enough free disk space to safely download and extract an update.');
@@ -517,10 +475,8 @@ final class UpdaterService
     }
 
     /**
-     * Core download logic shared by stageDownload() (part of an update
-     * session, driven by the lock file) and redownloadRelease() (a
-     * standalone action with no session at all). Returns the byte count
-     * written; throws on any failure and cleans up a partial file first.
+     * Returns the number of bytes written. Removes a partial file before
+     * throwing.
      */
     private static function downloadToFile(string $url, string $destinationPath): int
     {
@@ -565,9 +521,7 @@ final class UpdaterService
     }
 
     /**
-     * Core verify logic shared by stageVerify() and redownloadRelease().
-     * Checks the file is a structurally valid ZIP, then checksums it
-     * against $sha256Url when one is provided.
+     * A missing or unreachable checksum is not a failure; only a mismatch is.
      */
     private static function verifyArchive(string $path, string $fileName, ?string $sha256Url): string
     {
@@ -612,12 +566,8 @@ final class UpdaterService
     }
 
     /**
-     * Downloads and verifies a release's archive without starting a full
-     * update session — lets an admin fetch it ahead of time (e.g. on a
-     * slow connection) and see the checksum/size before committing to an
-     * install. Uses the same standard archive path a real update session
-     * would use, so a later "Update Now" click finds it already there and
-     * skips re-downloading, exactly like resuming an interrupted session.
+     * Downloads a release without starting an update. A later update finds the
+     * archive already in place and skips the download.
      *
      * @param array{version: string, download_url: string|null, download_name: string|null, sha256_url: string|null} $release
      * @return array{version: string, size: int, sha256: string, seconds: float, path: string, min_php: string|null, php_compatible: bool}
@@ -663,11 +613,7 @@ final class UpdaterService
     }
 
     /**
-     * Reads `min_php` out of a downloaded (not yet extracted or replaced)
-     * archive's version.php, for the "Re-download Release" preview — a
-     * best-effort look, never blocking: an unreadable/missing version.php
-     * just means the compatibility check can't be shown yet, not an error,
-     * since the real enforcement happens later in stageValidate().
+     * For display only, so failures return null. stageValidate() enforces it.
      */
     private static function peekMinPhp(string $archivePath): ?string
     {
@@ -736,12 +682,7 @@ final class UpdaterService
     }
 
     /**
-     * Builds a full SQL dump of every `lgb_%` table (DROP + CREATE +
-     * INSERT statements), shared by the automatic pre-update backup
-     * (stageBackup()) and the on-demand Full Backup feature
-     * (createFullBackup()). Statements are joined with
-     * BACKUP_STATEMENT_DELIMITER, not ";\n" — see that constant's
-     * docblock for why.
+     * Statements are separated by BACKUP_STATEMENT_DELIMITER, not semicolons.
      *
      * @return array{0: string, 1: int} SQL text, table count
      */
@@ -810,10 +751,7 @@ final class UpdaterService
         }
         $zip->close();
 
-        // Defense in depth beyond the filename check above: confirm every
-        // extracted file's real, resolved path is actually inside the
-        // extraction directory (guards against symlink or normalization
-        // tricks the filename-only check can't catch).
+        // Also check real paths, since names alone can't reveal symlinks.
         $realExtractDir = realpath($extractDir);
         if ($realExtractDir === false) {
             throw new RuntimeException('Could not resolve the extraction directory.');
@@ -846,9 +784,6 @@ final class UpdaterService
             }
         }
 
-        // version.php is read as raw text, never `include`d — this is
-        // still an unreplaced release archive at this point, only one
-        // step past the path-traversal checks in stageExtract().
         $meta = self::parseVersionMeta((string) file_get_contents($releaseRoot . '/version.php'));
 
         $lock = self::lockOrFail();
@@ -900,9 +835,7 @@ final class UpdaterService
             throw new RuntimeException('No validated release to replace with — run the validate stage first.');
         }
 
-        // Never overwritten: this install's own database credentials and
-        // runtime state (sessions, logs, the update system's own working
-        // files, including the backup just taken).
+        // Holds this site's credentials, sessions and the backup just taken.
         $preserve = ['config', 'storage'];
 
         $copied = self::copyDirectory($releaseRoot, LGB_ROOT, $preserve);
@@ -957,9 +890,7 @@ final class UpdaterService
 
         $applied = $pdo->query('SELECT filename FROM lgb_migrations')->fetchAll(PDO::FETCH_COLUMN);
 
-        // A working install already has the baseline schema — seed it as
-        // applied rather than re-running (its CREATE TABLE statements are
-        // idempotent either way, but skipping is cleaner and faster).
+        // A working install already has the first migration.
         if ($applied === [] && is_file(LGB_INSTALL_DIR . '/migrations/001_initial_schema.sql')) {
             $stmt = $pdo->prepare('INSERT INTO lgb_migrations (filename, applied_at) VALUES (:f, :a)');
             $stmt->execute(['f' => '001_initial_schema.sql', 'a' => gmdate('Y-m-d H:i:s')]);
@@ -1008,23 +939,12 @@ final class UpdaterService
             opcache_reset();
         }
 
-        // A fresh install/ directory reappears after replace() copies the
-        // release's own install/ back onto LGB_ROOT — auto-remove it here
-        // rather than leaving an admin to notice admin_installer_warning()
-        // and click through manually every single update.
+        // Every release ships install/ and reset-password.php, and stageReplace()
+        // just put them back. Neither may stay on a live site.
         if (is_dir(LGB_INSTALL_DIR)) {
             self::removeDirectory(LGB_INSTALL_DIR);
         }
 
-        // Same reasoning, for the same reason, as install/ above:
-        // reset-password.php ships in every release and reappears here
-        // after replace() copies it back onto LGB_ROOT even if this admin
-        // had already deleted their own copy (used or not) — leaving an
-        // unauthenticated emergency reset script sitting on the server
-        // after every single update would defeat the point of deleting it
-        // in the first place. See admin_reset_script_warning() for the
-        // (rare) case a running update didn't just handle this — e.g. an
-        // update applied by some path other than UpdaterService.
         $resetScriptPath = LGB_ROOT . '/reset-password.php';
         if (is_file($resetScriptPath)) {
             unlink($resetScriptPath);
@@ -1037,9 +957,7 @@ final class UpdaterService
     }
 
     /**
-     * Restores config.php and the database from the pre-update backup.
-     * Does not restore files replaced by stageReplace() — see this class's
-     * docblock. Only meaningful once stageBackup() has actually run.
+     * Restores config.php and the database, but not replaced files.
      */
     public static function rollback(): string
     {
@@ -1058,8 +976,6 @@ final class UpdaterService
         $pdo = GuestbookDB::connection();
         $sql = (string) file_get_contents($backupDir . '/database.sql');
 
-        // Split on the fixed delimiter written by stageBackup(), not on
-        // ";\n" — see BACKUP_STATEMENT_DELIMITER's docblock for why.
         foreach (explode(self::BACKUP_STATEMENT_DELIMITER, $sql) as $chunk) {
             $lines = array_filter(
                 explode("\n", $chunk),
@@ -1097,15 +1013,7 @@ final class UpdaterService
     }
 
     // ── Full Backups ─────────────────────────────────────────────────────
-    //
-    // On-demand whole-codebase + database snapshots, separate from the
-    // lightweight automatic backup stageBackup() takes before every
-    // update. That automatic backup only covers config.php + the
-    // database, which is enough for rollback() to restore state after a
-    // failed update, but it explicitly does NOT cover file changes — this
-    // is the actual "keep your own server-level backup" safety net the
-    // rest of this class's docblock points admins toward, made real
-    // instead of staying a prose-only suggestion.
+    // On demand, and includes files, unlike the backup taken before an update.
 
     public const FULL_BACKUP_RETENTION = 3;
 
@@ -1120,18 +1028,11 @@ final class UpdaterService
     }
 
     /**
-     * Builds a single ZIP containing every file under LGB_ROOT except
-     * three storage/ subdirectories that don't belong in a codebase+data
-     * backup: storage/updates/ (backing up its own in-progress downloads
-     * and prior backups would be wasteful and self-referential),
-     * storage/sessions/ (live session files are meaningless after a
-     * restore, may not even be readable by whichever user runs a backup
-     * outside the normal web-server-owns-everything case, and downloading
-     * another admin's active session state in a backup ZIP is an
-     * unnecessary exposure regardless), and storage/logs/ (diagnostic,
-     * not essential, and can be large). A full database dump is added as
-     * database.sql inside the archive. Enforces FULL_BACKUP_RETENTION by
-     * deleting the oldest backup(s) once a new one is created.
+     * ZIPs all files plus a database dump, then deletes backups beyond
+     * FULL_BACKUP_RETENTION.
+     *
+     * Leaves out earlier backups and downloads, logs, and sessions, which
+     * could expose another admin's login.
      *
      * @return array{filename: string, size: int, seconds: float}
      */
@@ -1190,10 +1091,8 @@ final class UpdaterService
             } elseif (is_readable($itemReal)) {
                 $zip->addFile($itemReal, $relative);
             } else {
-                // Don't let one unreadable file (unusual permissions,
-                // a broken symlink, a file removed mid-iteration) sink
-                // the whole backup with an opaque libzip error at
-                // close() time — skip it and say so in the result.
+                // One unreadable file would make close() fail for the whole
+                // backup, so skip and log it.
                 $skipped[] = $relative;
             }
         }
@@ -1253,12 +1152,6 @@ final class UpdaterService
         return $backups;
     }
 
-    /**
-     * $filename is validated against basename() and re-checked to resolve
-     * inside fullBackupsDir() before deletion — this value can originate
-     * from a POST field, so it must never be trusted as a bare path
-     * component.
-     */
     public static function deleteFullBackup(string $filename): bool
     {
         $realPath = self::fullBackupPath($filename);
@@ -1267,8 +1160,8 @@ final class UpdaterService
     }
 
     /**
-     * Resolves a backup filename to the real path of an existing file
-     * directly inside the full-backups folder, or null.
+     * Safe for untrusted input: returns null unless the file exists directly
+     * inside the full-backups folder.
      *
      * @psalm-taint-escape file
      * @psalm-taint-escape header

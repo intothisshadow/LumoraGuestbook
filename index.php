@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Public front controller: lists approved entries with pagination and
- * handles new-entry submission. The only public entry point besides
- * admin/index.php.
+ * Public front controller: lists approved entries and handles submissions.
  *
  * @package LumoraGuestbook
  * @subpackage Core
@@ -20,9 +18,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/core-paths.php';
 require_once __DIR__ . '/include/functions.php';
 
-// Checked ahead of bootstrap.php (which requires a config file to already
-// exist and would otherwise just echo a plain "not installed" message) so
-// a visitor lands on the installer instead of a dead end.
+// Checked before bootstrap.php, which stops with a plain message when there
+// is no config file.
 if (!lgb_is_installed()) {
     // Relative, so the Host header never decides where the visitor lands.
     lgb_redirect('install/');
@@ -59,8 +56,7 @@ $content = ThemeRenderer::guestbookFragment($paginated, $notice);
 echo ThemeRenderer::page($siteTitle, $content);
 
 /**
- * Validates and stores a new entry, then redirects (POST/redirect/GET) on
- * success so a page refresh never resubmits the form.
+ * Redirects on success so a page refresh never resubmits the form.
  */
 function handleSignSubmission(): void
 {
@@ -81,8 +77,7 @@ function handleSignSubmission(): void
     $renderedAt = $_POST[SpamService::TIMESTAMP_FIELD] ?? null;
 
     if (SpamService::honeypotTripped($honeypot) || SpamService::submittedTooFast($renderedAt)) {
-        // Deliberately vague — never tell an automated submitter which
-        // specific check it tripped.
+        // Deliberately vague, so a bot can't tell which check it tripped.
         renderSignError(['Your submission could not be processed. Please try again.']);
         return;
     }
@@ -140,7 +135,6 @@ function handleSignSubmission(): void
 
     $_SESSION['lgb_signed'] = true;
 
-    // The sign form posts to index.php, so this resolves back to the same page.
     lgb_redirect('index.php?signed=1');
 }
 
@@ -173,11 +167,6 @@ function validateEntrySubmission(array $old): array
         if (!GuestbookConfig::getBool('use_website_field')) {
             $errors[] = 'Website submissions are not accepted on this guestbook.';
         } elseif (!lgb_is_safe_http_url($old['website'])) {
-            // FILTER_VALIDATE_URL alone isn't enough here: it happily
-            // accepts a syntactically valid but non-http(s) URL like
-            // "javascript://%0aalert(1)" (scheme + "//" authority is all
-            // it checks), which would otherwise end up rendered verbatim
-            // as this entry's website link href — see lgb_is_safe_http_url().
             $errors[] = 'That website URL does not look valid.';
         }
     }

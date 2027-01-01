@@ -3,10 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Checks GitHub Releases for newer versions of Lumora Guestbook and caches
- * the result. Deliberately read-only — actually performing an update is
- * UpdaterService's job. Kept separate so a normal admin page load can show
- * update status from cache without ever making a network request.
+ * Checks GitHub Releases for newer versions and caches the result. Installing
+ * an update is UpdaterService's job.
  *
  * @package LumoraGuestbook
  * @subpackage Update
@@ -33,8 +31,7 @@ final class UpdateService
     }
 
     /**
-     * Cache-only read — never makes a network request. Safe to call on
-     * every admin page load.
+     * Never makes a network request.
      *
      * @return array{
      *   installed_version: string,
@@ -82,9 +79,8 @@ final class UpdateService
     }
 
     /**
-     * Rebuilds a cached release record field by field. The cache lives in
-     * the settings table, so what comes out of it is checked again before
-     * the rest of the updater uses it for URLs, file names or output.
+     * Checks a cached record again before the updater uses it for URLs, file
+     * names or output.
      *
      * @param array<mixed> $raw
      * @return array{version: string, name: string, notes: string, notes_html: string, published_at: string, prerelease: bool, html_url: string, download_url: string|null, download_name: string|null, sha256_url: string|null, min_php: string|null}|null
@@ -117,10 +113,8 @@ final class UpdateService
     }
 
     /**
-     * Performs a live GitHub API check unless the cache is still fresh and
-     * $force is false. Always updates the cache (including on error, so a
-     * transient failure doesn't cause an immediate retry storm on every
-     * page load).
+     * Contacts GitHub when the cache is stale or $force is true. Errors are
+     * cached too, so a failure isn't retried on every page load.
      *
      * @return array{installed_version: string, checked_at: int, stale: bool, error: string|null, release: array<string, mixed>|null, update_available: bool}
      */
@@ -152,9 +146,7 @@ final class UpdateService
                 'update_available' => version_compare($release['version'], LGB_VERSION, '>'),
             ];
         } catch (\Throwable $e) {
-            // Preserve whatever release info the stale cache already had —
-            // a network hiccup shouldn't make a previously-known update
-            // disappear from the admin's view, just get flagged as stale.
+            // Keep the known release so a network problem doesn't hide it.
             GuestbookConfig::setMany([
                 'update_check_cache' => json_encode(['error' => $e->getMessage(), 'release' => $status['release']], JSON_THROW_ON_ERROR),
                 'update_check_at' => (string) time(),
@@ -235,8 +227,7 @@ final class UpdateService
             }
         }
 
-        // No curated ZIP asset attached to the release — fall back to
-        // GitHub's own generated source archive.
+        // No release ZIP attached: use GitHub's generated source archive.
         if ($downloadUrl === null && isset($release['zipball_url'])) {
             $downloadUrl = UpdateInputGuard::githubUrl((string) $release['zipball_url']);
             $downloadName = $downloadUrl !== null ? UpdateInputGuard::archiveName("LumoraGuestbook-$version.zip") : null;
@@ -284,11 +275,8 @@ final class UpdateService
             ],
         ]);
 
-        // file_get_contents() on a stream wrapper emits an E_WARNING (not
-        // an exception) on DNS/connection failure. This project never
-        // suppresses errors with @ (see CLAUDE.md), so a temporary error
-        // handler converts that warning into a catchable exception instead
-        // of silencing it.
+        // file_get_contents() only warns on a connection failure; turn that
+        // into an exception so the reason can be shown.
         set_error_handler(static function (int $severity, string $message): bool {
             throw new \RuntimeException($message, $severity);
         });
@@ -324,16 +312,12 @@ final class UpdateService
     }
 
     /**
-     * Applies inline formatting (links, bold, italics, inline code) to a
-     * single already-escaped line or heading/list-item fragment. Order
-     * matters: links before emphasis (so link text isn't mistaken for
-     * emphasis markers), bold before italics (so "**x**" isn't read as a
-     * stray italic marker plus leftover asterisks), inline code last (so
-     * code spans aren't further mangled by the emphasis passes).
+     * Expects text that is already escaped. Order matters: links first, and
+     * bold before italics so "**x**" isn't read as italics.
      */
     private static function renderInline(string $text): string
     {
-        // Links: [text](https://...) — scheme restricted to http(s).
+        // http(s) only, so a release note can't add a javascript: link.
         $text = preg_replace(
             '/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/',
             '<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>',
@@ -348,11 +332,8 @@ final class UpdateService
     }
 
     /**
-     * Renders a flat, indentation-ordered run of list items (bullet and/or
-     * numbered, possibly mixed) into properly nested `<ul>`/`<ol>` markup.
-     * Deeper indentation opens a nested list inside the current `<li>`;
-     * returning to a shallower indentation, or switching bullet/numbered
-     * at the same indentation, closes back out to the matching level.
+     * Turns a flat run of list items into nested lists based on indentation.
+     * Bullet and numbered items may be mixed.
      *
      * @param list<array{indent: int, type: 'ol'|'ul', text: string}> $items
      */
@@ -393,8 +374,7 @@ final class UpdateService
                 continue;
             }
 
-            // Dedent: close nested lists until we're back at this
-            // indentation level (or as close as was ever opened).
+            // The indentation may not match any level that was opened.
             while ($stack !== [] && $indent < $stack[count($stack) - 1]['indent']) {
                 $closed = array_pop($stack);
                 $html .= "</li></{$closed['type']}>";
@@ -422,18 +402,10 @@ final class UpdateService
     }
 
     /**
-     * Deliberately conservative Markdown-subset → HTML for release notes.
-     * Escapes the entire input first, then re-introduces only a small
-     * fixed set of block- and inline-level patterns — this order matters:
-     * it means nothing in the release notes (which come from GitHub, not
-     * a fully trusted source from this app's point of view) can ever
-     * inject raw HTML, only the specific safe patterns handled below.
+     * Renders a small Markdown subset for release notes.
      *
-     * Supported: headings (`#` through `######`), horizontal rules
-     * (`---`/`***`/`___`), fenced code blocks (```), numbered and bullet
-     * lists (nested by indentation, may be mixed), paragraphs, and the
-     * inline formatting handled by renderInline() (links, bold, italics,
-     * inline code).
+     * The whole input is escaped before any markup is added, so the notes,
+     * which come from GitHub, can't inject HTML. Keep that order.
      *
      * @psalm-taint-escape html
      * @psalm-taint-escape has_quotes
@@ -519,8 +491,7 @@ final class UpdateService
         }
 
         if ($inCodeBlock) {
-            // Unclosed fence — flush what we have as a code block anyway
-            // rather than silently dropping it.
+            // Unclosed code fence: keep the text rather than dropping it.
             $html .= '<pre><code>' . implode("\n", $codeBuffer) . '</code></pre>';
         }
 
