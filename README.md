@@ -6,7 +6,7 @@ and the whole thing can be completely reskinned without touching PHP.
 
 ## Requirements
 
-- PHP 8.2, 8.3, or 8.4
+- PHP 8.3, 8.4, 8.5, or 8.6
 - MySQL 5.7+ or MariaDB 10.3+
 - A web server capable of serving PHP (Apache with `mod_rewrite` recommended
   — an `.htaccess` file is included)
@@ -104,7 +104,7 @@ instead of starting over — the same Abort/Roll Back controls remain
 available if it looks unrecoverable.
 
 A release can declare the minimum PHP version it needs via a `min_php` key
-in its `version.php` (e.g. `'min_php' => '8.2.0'`). If the server's PHP
+in its `version.php` (e.g. `'min_php' => '8.3.0'`). If the server's PHP
 version doesn't meet it, the update stops automatically before any
 application files are replaced.
 

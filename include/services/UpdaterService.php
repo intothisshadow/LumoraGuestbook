@@ -130,7 +130,7 @@ final class UpdaterService
 
         $checks[] = [
             'label' => 'PHP version',
-            'ok' => version_compare(PHP_VERSION, '8.2.0', '>='),
+            'ok' => version_compare(PHP_VERSION, '8.3.0', '>='),
             'detail' => PHP_VERSION,
         ];
 
@@ -461,8 +461,8 @@ final class UpdaterService
             throw new RuntimeException('The PHP ZipArchive extension is required and is not available.');
         }
 
-        if (version_compare(PHP_VERSION, '8.2.0', '<')) {
-            throw new RuntimeException('PHP 8.2 or newer is required (running ' . PHP_VERSION . ').');
+        if (version_compare(PHP_VERSION, '8.3.0', '<')) {
+            throw new RuntimeException('PHP 8.3 or newer is required (running ' . PHP_VERSION . ').');
         }
 
         // LGB_ROOT is this application's own running directory, so it's

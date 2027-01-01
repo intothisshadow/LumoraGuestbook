@@ -21,7 +21,8 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 ### Changed
 
-- Supported PHP range widened to include PHP 8.5, alongside the existing 8.2–8.4 support. PHP 8.2 remains the primary development target.
+- **PHP 8.3 is now the minimum required version.** PHP 8.2 reached the end of its security support on December 31, 2026 and is no longer tested or supported. On a server still running PHP 8.2, the updater stops before replacing any files; upgrade PHP first, then run the update.
+- Supported PHP versions are now 8.3, 8.4, 8.5, and 8.6.
 
 ## [0.3.0] — 2026-08-21
 
