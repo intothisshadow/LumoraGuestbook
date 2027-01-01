@@ -208,7 +208,7 @@ final class AuthService
 
         GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE id = :id', ['id' => $token['id']]);
 
-        if (strtotime($token['expires_at']) < time()) {
+        if (self::utcTimestamp($token['expires_at']) < time()) {
             return false;
         }
 
@@ -454,6 +454,15 @@ final class AuthService
         }
     }
 
+    /**
+     * Stored times are UTC but carry no timezone, so plain strtotime() would
+     * read them in the server's own. An unreadable time counts as expired.
+     */
+    private static function utcTimestamp(string $storedTime): int
+    {
+        return (int) strtotime($storedTime . ' UTC');
+    }
+
     private static function hasRecentResetRequest(?string $resetExpiresAt): bool
     {
         if ($resetExpiresAt === null) {
@@ -461,7 +470,7 @@ final class AuthService
         }
 
         // The request time isn't stored, so derive it from the time left.
-        $minutesRemaining = (strtotime($resetExpiresAt) - time()) / 60;
+        $minutesRemaining = (self::utcTimestamp($resetExpiresAt) - time()) / 60;
 
         return $minutesRemaining > (self::RESET_TOKEN_TTL_MINUTES - self::RESET_REQUEST_RATE_LIMIT_MINUTES);
     }
@@ -495,7 +504,7 @@ final class AuthService
         return $admin !== false
             && hash_equals($admin['reset_token_hash'], hash('sha256', $token))
             && $admin['reset_expires_at'] !== null
-            && strtotime($admin['reset_expires_at']) >= time();
+            && self::utcTimestamp($admin['reset_expires_at']) >= time();
     }
 
     /**
@@ -515,7 +524,7 @@ final class AuthService
             return false;
         }
 
-        if ($admin['reset_expires_at'] === null || strtotime($admin['reset_expires_at']) < time()) {
+        if ($admin['reset_expires_at'] === null || self::utcTimestamp($admin['reset_expires_at']) < time()) {
             return false;
         }
 

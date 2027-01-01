@@ -134,7 +134,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
                 <dt>Release channel</dt>
                 <dd><?php echo GuestbookConfig::get('update_channel', 'stable') === 'prerelease' ? 'Prerelease' : 'Stable'; ?></dd>
                 <dt>Last checked</dt>
-                <dd class="lgba-meta"><?php echo $status['checked_at'] > 0 ? h(date('M j, Y g:i A', $status['checked_at'])) . ' UTC' : 'Never'; ?></dd>
+                <dd class="lgba-meta"><?php echo $status['checked_at'] > 0 ? h(gmdate('M j, Y g:i A', $status['checked_at'])) . ' UTC' : 'Never'; ?></dd>
             </dl>
         </div>
         <div class="lgba-summary-col">
@@ -193,7 +193,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
     <?php endif; ?>
 
     <p class="lgba-meta">
-        Last checked: <?php echo $status['checked_at'] > 0 ? h(date('Y-m-d H:i:s', $status['checked_at'])) . ' UTC' : 'never'; ?>
+        Last checked: <?php echo $status['checked_at'] > 0 ? h(gmdate('Y-m-d H:i:s', $status['checked_at'])) . ' UTC' : 'never'; ?>
         <button type="button" id="lgba-update-check-btn">Check for Updates Now</button>
         <?php if ($isOwner && $status['release'] !== null && $status['release']['download_url'] !== null && $lock === null): ?>
             <button type="button" id="lgba-redownload-btn">Re-download Release</button>
@@ -313,7 +313,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
                 <td>v<?php echo h((string) $entry['version']); ?></td>
                 <td><?php echo !empty($entry['success']) ? 'Success' : 'Failed'; ?></td>
                 <td><?php echo h((string) $entry['message']); ?></td>
-                <td><?php echo h(date('Y-m-d H:i:s', (int) $entry['at'])); ?> UTC</td>
+                <td><?php echo h(gmdate('Y-m-d H:i:s', (int) $entry['at'])); ?> UTC</td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -346,7 +346,7 @@ $summaryReleasesUrl = 'https://github.com/' . $summaryRepo . '/releases';
             <tr>
                 <td><?php echo h($backup['filename']); ?></td>
                 <td><?php echo number_format($backup['size'] / 1024 / 1024, 1); ?> MB</td>
-                <td><?php echo h(date('Y-m-d H:i:s', $backup['created_at'])); ?> UTC</td>
+                <td><?php echo h(gmdate('Y-m-d H:i:s', $backup['created_at'])); ?> UTC</td>
                 <td>
                     <?php if ($isOwner): ?>
                         <div class="lgba-table-actions">

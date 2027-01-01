@@ -28,6 +28,11 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 - The update check no longer relies on a PHP feature that PHP 8.5 deprecated. It works the same on every supported version.
 - The README now lists the PHP extensions Lumora Guestbook needs.
 
+### Fixed
+
+- Password reset links, the limit on repeated reset requests, and "Remember me" logins now work correctly when the server's timezone is not UTC. Ahead of UTC, such as in Finland, reset links expired immediately. Behind UTC, they stayed valid for hours too long and new requests were refused for hours.
+- Times labeled "UTC" on Admin → Updates are now really shown in UTC.
+
 ## [0.3.0] — 2026-08-21
 
 ### Added
