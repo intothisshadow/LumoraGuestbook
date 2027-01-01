@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $values = [];
         foreach ($textKeys as $key) {
-            $values[$key] = trim((string) ($_POST[$key] ?? ''));
+            $values[$key] = trim(lgb_input_string($_POST[$key] ?? null));
         }
         foreach ($checkboxKeys as $key) {
             $values[$key] = isset($_POST[$key]) ? '1' : '0';

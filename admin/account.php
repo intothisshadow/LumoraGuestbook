@@ -39,10 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $formAction = (string) ($_POST['form_action'] ?? '');
+        $formAction = lgb_input_string($_POST['form_action'] ?? null);
 
         if ($formAction === 'email') {
-            $email = trim((string) ($_POST['email'] ?? ''));
+            $email = trim(lgb_input_string($_POST['email'] ?? null));
 
             if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
                 $errors[] = 'Please enter a valid email address.';
@@ -52,9 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notice = 'Email address updated.';
             }
         } elseif ($formAction === 'password') {
-            $currentPassword = (string) ($_POST['current_password'] ?? '');
-            $newPassword = (string) ($_POST['new_password'] ?? '');
-            $newPasswordConfirm = (string) ($_POST['new_password_confirm'] ?? '');
+            $currentPassword = lgb_input_string($_POST['current_password'] ?? null);
+            $newPassword = lgb_input_string($_POST['new_password'] ?? null);
+            $newPasswordConfirm = lgb_input_string($_POST['new_password_confirm'] ?? null);
 
             if (!AuthService::verifyPassword($account['id'], $currentPassword)) {
                 $errors[] = 'Current password is incorrect.';

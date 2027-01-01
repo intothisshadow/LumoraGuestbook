@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $usernameOrEmail = trim((string) ($_POST['username_or_email'] ?? ''));
+        $usernameOrEmail = trim(lgb_input_string($_POST['username_or_email'] ?? null));
 
         if ($usernameOrEmail === '') {
             $errors[] = 'Enter your username or email address.';

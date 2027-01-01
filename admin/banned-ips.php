@@ -30,12 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $form = (string) ($_POST['form'] ?? '');
+        $form = lgb_input_string($_POST['form'] ?? null);
 
         switch ($form) {
             case 'ban':
-                $ip = trim((string) ($_POST['ip_address'] ?? ''));
-                $reason = trim((string) ($_POST['reason'] ?? ''));
+                $ip = trim(lgb_input_string($_POST['ip_address'] ?? null));
+                $reason = trim(lgb_input_string($_POST['reason'] ?? null));
                 if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
                     $errors[] = 'That does not look like a valid IP address.';
                 } elseif (!SpamService::banIp($ip, $reason !== '' ? $reason : null)) {
@@ -46,13 +46,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'unban':
-                SpamService::unbanIp((int) ($_POST['ban_id'] ?? 0));
+                SpamService::unbanIp((int) lgb_input_string($_POST['ban_id'] ?? null));
                 $notice = 'IP address unbanned.';
                 break;
 
             case 'whitelist':
-                $ip = trim((string) ($_POST['ip_address'] ?? ''));
-                $reason = trim((string) ($_POST['reason'] ?? ''));
+                $ip = trim(lgb_input_string($_POST['ip_address'] ?? null));
+                $reason = trim(lgb_input_string($_POST['reason'] ?? null));
                 if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
                     $errors[] = 'That does not look like a valid IP address.';
                 } else {
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'unwhitelist':
-                SpamService::unwhitelistIp((int) ($_POST['whitelist_id'] ?? 0));
+                SpamService::unwhitelistIp((int) lgb_input_string($_POST['whitelist_id'] ?? null));
                 $notice = 'IP address removed from the whitelist.';
                 break;
 

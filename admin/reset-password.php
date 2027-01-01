@@ -25,7 +25,7 @@ if (AuthService::isLoggedIn()) {
     lgb_redirect('dashboard.php');
 }
 
-$token = (string) ($_GET['token'] ?? $_POST['token'] ?? '');
+$token = lgb_input_string($_GET['token'] ?? $_POST['token'] ?? null);
 $errors = [];
 $success = false;
 
@@ -38,8 +38,8 @@ if ($token === '' || !AuthService::isValidResetToken($token)) {
         if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
             $errors[] = 'Your session expired. Please try again.';
         } else {
-            $newPassword = (string) ($_POST['new_password'] ?? '');
-            $newPasswordConfirm = (string) ($_POST['new_password_confirm'] ?? '');
+            $newPassword = lgb_input_string($_POST['new_password'] ?? null);
+            $newPasswordConfirm = lgb_input_string($_POST['new_password_confirm'] ?? null);
 
             if (strlen($newPassword) < 8) {
                 $errors[] = 'New password must be at least 8 characters.';

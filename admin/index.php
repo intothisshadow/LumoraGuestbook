@@ -37,8 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $username = trim((string) ($_POST['username'] ?? ''));
-        $password = (string) ($_POST['password'] ?? '');
+        $username = trim(lgb_input_string($_POST['username'] ?? null));
+        $password = lgb_input_string($_POST['password'] ?? null);
         $remember = isset($_POST['remember']);
 
         if (AuthService::isRateLimited(lgb_client_ip())) {

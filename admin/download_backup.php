@@ -40,7 +40,7 @@ if (!lgb_csrf_verify($_GET['csrf_token'] ?? null)) {
     exit;
 }
 
-$filename = (string) ($_GET['file'] ?? '');
+$filename = lgb_input_string($_GET['file'] ?? null);
 $path = UpdaterService::fullBackupPath($filename);
 
 if ($path === null) {

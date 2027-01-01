@@ -38,7 +38,10 @@ final class SpamService
     {
     }
 
-    public static function honeypotTripped(string $honeypotValue): bool
+    /**
+     * Anything but an empty string counts, including an array.
+     */
+    public static function honeypotTripped(mixed $honeypotValue): bool
     {
         return $honeypotValue !== '';
     }
@@ -46,9 +49,9 @@ final class SpamService
     /**
      * Also true when the timestamp is missing or malformed.
      */
-    public static function submittedTooFast(?string $renderedAtToken): bool
+    public static function submittedTooFast(mixed $renderedAtToken): bool
     {
-        if ($renderedAtToken === null || !ctype_digit($renderedAtToken)) {
+        if (!is_string($renderedAtToken) || !ctype_digit($renderedAtToken)) {
             return true;
         }
 

@@ -32,6 +32,7 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 
 - Password reset links, the limit on repeated reset requests, and "Remember me" logins now work correctly when the server's timezone is not UTC. Ahead of UTC, such as in Finland, reset links expired immediately. Behind UTC, they stayed valid for hours too long and new requests were refused for hours.
 - Times labeled "UTC" on Admin → Updates are now really shown in UTC.
+- Crafted requests that send a list where a form expects text, such as `csrf_token[]=x`, now get the form's normal error message instead of an error page. In the admin, such a request could act on entry, ban or whitelist record #1. In the installer, it could show file paths if the server displays errors.
 
 ## [0.3.0] — 2026-08-21
 

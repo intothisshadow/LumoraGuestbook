@@ -73,7 +73,7 @@ function handleSignSubmission(): void
         return;
     }
 
-    $honeypot = (string) ($_POST[SpamService::HONEYPOT_FIELD] ?? '');
+    $honeypot = $_POST[SpamService::HONEYPOT_FIELD] ?? '';
     $renderedAt = $_POST[SpamService::TIMESTAMP_FIELD] ?? null;
 
     if (SpamService::honeypotTripped($honeypot) || SpamService::submittedTooFast($renderedAt)) {
@@ -88,17 +88,17 @@ function handleSignSubmission(): void
     }
 
     $old = [
-        'name' => trim((string) ($_POST['name'] ?? '')),
-        'email' => trim((string) ($_POST['email'] ?? '')),
-        'website' => trim((string) ($_POST['website'] ?? '')),
-        'message' => trim((string) ($_POST['message'] ?? '')),
+        'name' => trim(lgb_input_string($_POST['name'] ?? null)),
+        'email' => trim(lgb_input_string($_POST['email'] ?? null)),
+        'website' => trim(lgb_input_string($_POST['website'] ?? null)),
+        'message' => trim(lgb_input_string($_POST['message'] ?? null)),
         'is_private' => ($_POST['is_private'] ?? '') === '1' ? '1' : '0',
     ];
 
     $errors = validateEntrySubmission($old);
 
     $spamQuestion = GuestbookConfig::get('spam_question');
-    if ($spamQuestion !== '' && !SpamService::verifySpamAnswer((string) ($_POST['spam_answer'] ?? ''))) {
+    if ($spamQuestion !== '' && !SpamService::verifySpamAnswer(lgb_input_string($_POST['spam_answer'] ?? null))) {
         $errors[] = 'Your answer to the anti-spam question was incorrect.';
     }
 

@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !lgb_csrf_verify($_POST['csrf_token
     exit;
 }
 
-$action = (string) ($_POST['do'] ?? '');
+$action = lgb_input_string($_POST['do'] ?? null);
 
 try {
     switch ($action) {
@@ -59,7 +59,7 @@ try {
             break;
 
         case 'stage':
-            $stage = (string) ($_POST['stage'] ?? '');
+            $stage = lgb_input_string($_POST['stage'] ?? null);
             $result = UpdaterService::runStage($stage);
             $result['destructive'] = UpdaterService::isDestructiveStage($stage);
             echo lgb_json_encode($result);
@@ -90,7 +90,7 @@ try {
             break;
 
         case 'delete_backup':
-            $deleted = UpdaterService::deleteFullBackup((string) ($_POST['filename'] ?? ''));
+            $deleted = UpdaterService::deleteFullBackup(lgb_input_string($_POST['filename'] ?? null));
             echo lgb_json_encode(['success' => $deleted, 'message' => $deleted ? 'Backup deleted.' : 'Could not delete that backup.']);
             break;
 

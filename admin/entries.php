@@ -32,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $entryId = (int) ($_POST['entry_id'] ?? 0);
-        $do = (string) ($_POST['do'] ?? '');
+        $entryId = (int) lgb_input_string($_POST['entry_id'] ?? null);
+        $do = lgb_input_string($_POST['do'] ?? null);
         $entry = EntryService::find($entryId);
 
         if ($entry === null) {
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
 
                 case 'reply':
-                    $reply = trim((string) ($_POST['reply'] ?? ''));
+                    $reply = trim(lgb_input_string($_POST['reply'] ?? null));
                     if ($reply === '') {
                         $errors[] = 'Reply cannot be empty.';
                     } else {
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$filter = $_GET['filter'] ?? 'all';
+$filter = lgb_input_string($_GET['filter'] ?? null) ?: 'all';
 $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
 $perPage = 20;
 

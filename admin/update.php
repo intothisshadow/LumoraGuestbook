@@ -38,12 +38,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'update_
     } elseif (!lgb_csrf_verify($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please try again.';
     } else {
-        $repo = trim((string) ($_POST['update_github_repo'] ?? ''));
+        $repo = trim(lgb_input_string($_POST['update_github_repo'] ?? null));
         $channel = ($_POST['update_channel'] ?? 'stable') === 'prerelease' ? 'prerelease' : 'stable';
         $frequency = in_array($_POST['update_check_frequency'] ?? '', ['daily', 'weekly', 'manual'], true)
             ? $_POST['update_check_frequency']
             : 'daily';
-        $token = trim((string) ($_POST['update_github_token'] ?? ''));
+        $token = trim(lgb_input_string($_POST['update_github_token'] ?? null));
         $autoCheck = isset($_POST['update_auto_check']) ? '1' : '0';
 
         if (!preg_match('#^[\w.\-]+/[\w.\-]+$#', $repo)) {

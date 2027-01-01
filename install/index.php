@@ -82,13 +82,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         foreach (array_keys($formValues) as $key) {
             if ($key !== 'db_pass') {
-                $formValues[$key] = trim((string) ($_POST[$key] ?? ''));
+                $formValues[$key] = trim(lgb_input_string($_POST[$key] ?? null));
             }
         }
-        $formValues['db_pass'] = (string) ($_POST['db_pass'] ?? '');
+        $formValues['db_pass'] = lgb_input_string($_POST['db_pass'] ?? null);
 
-        $adminPassword = (string) ($_POST['admin_password'] ?? '');
-        $adminPasswordConfirm = (string) ($_POST['admin_password_confirm'] ?? '');
+        $adminPassword = lgb_input_string($_POST['admin_password'] ?? null);
+        $adminPasswordConfirm = lgb_input_string($_POST['admin_password_confirm'] ?? null);
 
         $errors = validateInstallForm($formValues, $adminPassword, $adminPasswordConfirm);
 

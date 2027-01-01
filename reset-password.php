@@ -40,9 +40,9 @@ if ($usernames === []) {
     } elseif (AuthService::isRateLimited($ip)) {
         $errors[] = 'Too many attempts from this address. Please try again later.';
     } else {
-        $username = (string) ($_POST['username'] ?? '');
-        $newPassword = (string) ($_POST['new_password'] ?? '');
-        $newPasswordConfirm = (string) ($_POST['new_password_confirm'] ?? '');
+        $username = lgb_input_string($_POST['username'] ?? null);
+        $newPassword = lgb_input_string($_POST['new_password'] ?? null);
+        $newPasswordConfirm = lgb_input_string($_POST['new_password_confirm'] ?? null);
 
         if (!in_array($username, $usernames, true)) {
             AuthService::recordFailedLoginAttempt($ip);

@@ -71,6 +71,17 @@ if (!function_exists('lgb_redirect')) {
     }
 }
 
+if (!function_exists('lgb_input_string')) {
+    /**
+     * A text field from $_GET or $_POST. A name like "field[]" makes PHP
+     * deliver an array, which a cast would turn into "Array" or record #1.
+     */
+    function lgb_input_string(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+}
+
 if (!function_exists('lgb_csrf_token')) {
     /**
      * Requires an active session.
@@ -93,9 +104,9 @@ if (!function_exists('lgb_csrf_field')) {
 }
 
 if (!function_exists('lgb_csrf_verify')) {
-    function lgb_csrf_verify(?string $submittedToken): bool
+    function lgb_csrf_verify(mixed $submittedToken): bool
     {
-        if (empty($_SESSION['csrf_token']) || $submittedToken === null || $submittedToken === '') {
+        if (empty($_SESSION['csrf_token']) || !is_string($submittedToken) || $submittedToken === '') {
             return false;
         }
 

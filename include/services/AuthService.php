@@ -149,7 +149,7 @@ final class AuthService
     public static function logout(): void
     {
         $cookie = $_COOKIE[self::rememberCookieName()] ?? '';
-        if ($cookie !== '') {
+        if (is_string($cookie) && $cookie !== '') {
             $selector = explode(':', $cookie, 2)[0];
             GuestbookDB::query('DELETE FROM lgb_remember_tokens WHERE selector = :selector', ['selector' => $selector]);
             self::clearRememberCookie();
@@ -247,7 +247,7 @@ final class AuthService
     public static function checkRememberCookie(): void
     {
         $cookie = $_COOKIE[self::rememberCookieName()] ?? '';
-        if ($cookie === '') {
+        if (!is_string($cookie) || $cookie === '') {
             return;
         }
 
