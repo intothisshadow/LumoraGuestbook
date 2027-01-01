@@ -70,6 +70,7 @@ final class AuthService
         }
 
         self::clearFailedLoginAttempts($ip);
+        self::upgradePasswordHash((int) $admin['id'], $password, $admin['password_hash']);
 
         // Prevents session fixation.
         session_regenerate_id(true);
@@ -86,6 +87,31 @@ final class AuthService
         );
 
         return true;
+    }
+
+    /**
+     * Saves a stronger hash when this PHP version's default cost is higher.
+     *
+     * Not password_needs_rehash(): it also reports a hash that is stronger
+     * than the default, which would weaken it after a move to PHP 8.3.
+     */
+    private static function upgradePasswordHash(int $adminId, string $password, string $currentHash): void
+    {
+        $info = password_get_info($currentHash);
+
+        if ($info['algo'] !== PASSWORD_BCRYPT || $info['options']['cost'] >= PASSWORD_BCRYPT_DEFAULT_COST) {
+            return;
+        }
+
+        try {
+            // Matching the old hash keeps a password changed meanwhile from being overwritten.
+            GuestbookDB::query(
+                'UPDATE lgb_admins SET password_hash = :new_hash WHERE id = :id AND password_hash = :old_hash',
+                ['new_hash' => password_hash($password, PASSWORD_BCRYPT), 'id' => $adminId, 'old_hash' => $currentHash]
+            );
+        } catch (\PDOException $e) {
+            lgb_log_error("Password hash upgrade for admin #$adminId failed: " . $e->getMessage());
+        }
     }
 
     /**
