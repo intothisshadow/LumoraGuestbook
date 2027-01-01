@@ -385,8 +385,8 @@ if (!function_exists('lgb_log_error')) {
      * storage/ regardless of what's inside it). This is the only sink for
      * anything that must never reach a visitor directly: uncaught
      * exceptions/errors (see the handlers registered in bootstrap.php) and
-     * failed lgb_send_mail() calls, which otherwise fail with no PHP
-     * warning at all on a host with no MTA configured.
+     * failed lgb_send_mail() calls, which PHP 8.4 and older don't warn
+     * about at all.
      */
     function lgb_log_error(string $message): void
     {
@@ -422,9 +422,8 @@ if (!function_exists('lgb_send_mail')) {
         $to = lgb_header_value($to);
         $subject = lgb_header_value($subject);
 
-        // mail() only emits a warning when the server has no configured
-        // MTA at all (e.g. local dev without sendmail/Postfix) — a real
-        // condition worth seeing in the PHP error log, not suppressing.
+        // PHP 8.5+ also raises a warning when sendmail fails. Left visible
+        // on purpose: bootstrap.php logs it, and it carries the exit code.
         return mail($to, mb_encode_mimeheader($subject), $message, $headers);
     }
 }

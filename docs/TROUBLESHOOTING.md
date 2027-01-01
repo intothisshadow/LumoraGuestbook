@@ -186,6 +186,17 @@ Generate `<new hash>` with `php -r "echo password_hash('newpassword', PASSWORD_D
 This bypasses the reset-token flow entirely, so unlike the two options
 above it doesn't expire or require the account to have an email set.
 
+## Notification or password reset emails never arrive
+
+Check `storage/logs/error.log`. A line ending in `failed (mail() returned
+false)` means the server could not hand the email over. On PHP 8.5 and newer
+there is a second line just before it, such as `mail(): Sendmail exited with
+non-zero exit code 127`; 127 means no mail program is installed. Both lines
+describe the same failure, and nothing else on the site is affected.
+
+Ask your host to enable PHP's `mail()` function. If the log shows no error,
+the email left the server, so check the spam folder.
+
 ## Entries aren't appearing after signing
 
 If **Manually approve new entries** is enabled in Admin → Settings, new
