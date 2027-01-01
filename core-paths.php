@@ -61,9 +61,10 @@ if (!defined('LGB_UPDATES_DIR')) {
 }
 
 if (!defined('LGB_VERSION')) {
-    /** @var array{version: string} $lgbVersionFile */
+    /** @var array{version: string, min_php: string} $lgbVersionFile */
     $lgbVersionFile = require LGB_ROOT . '/version.php';
     define('LGB_VERSION', $lgbVersionFile['version']);
+    define('LGB_MIN_PHP', $lgbVersionFile['min_php']);
     unset($lgbVersionFile);
 }
 

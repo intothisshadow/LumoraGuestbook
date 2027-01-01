@@ -118,7 +118,7 @@ final class UpdaterService
 
         $checks[] = [
             'label' => 'PHP version',
-            'ok' => version_compare(PHP_VERSION, '8.3.0', '>='),
+            'ok' => version_compare(PHP_VERSION, LGB_MIN_PHP, '>='),
             'detail' => PHP_VERSION,
         ];
 
@@ -423,8 +423,8 @@ final class UpdaterService
             throw new RuntimeException('The PHP ZipArchive extension is required and is not available.');
         }
 
-        if (version_compare(PHP_VERSION, '8.3.0', '<')) {
-            throw new RuntimeException('PHP 8.3 or newer is required (running ' . PHP_VERSION . ').');
+        if (version_compare(PHP_VERSION, LGB_MIN_PHP, '<')) {
+            throw new RuntimeException('PHP ' . LGB_MIN_PHP . ' or newer is required (running ' . PHP_VERSION . ').');
         }
 
         $free = disk_free_space(LGB_ROOT);

@@ -293,7 +293,11 @@ final class UpdateService
             throw new \RuntimeException('Could not reach GitHub. Check network connectivity and the configured repository.');
         }
 
-        $statusLine = $http_response_header[0] ?? '';
+        // The function needs PHP 8.4, and the variable is deprecated in 8.5.
+        // Without "??", merely compiling this line would warn on 8.5+.
+        $statusLine = function_exists('http_get_last_response_headers')
+            ? (http_get_last_response_headers()[0] ?? '')
+            : ($http_response_header[0] ?? '');
         if (preg_match('/\s(\d{3})\s/', $statusLine, $m) && (int) $m[1] >= 400) {
             throw new \RuntimeException("GitHub returned HTTP {$m[1]} — check the repository name and, if private, that a token is configured.");
         }

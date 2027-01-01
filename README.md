@@ -6,7 +6,9 @@ and the whole thing can be completely reskinned without touching PHP.
 
 ## Requirements
 
-- PHP 8.3, 8.4, 8.5, or 8.6
+- PHP 8.3, 8.4, 8.5, or 8.6, with the `pdo_mysql` and `mbstring` extensions.
+  Updates and full backups from the admin panel also need `zip`, and
+  checking GitHub for updates needs `openssl`. Most hosts enable all four.
 - MySQL 5.7+ or MariaDB 10.3+
 - A web server capable of serving PHP (Apache with `mod_rewrite` recommended
   — an `.htaccess` file is included)

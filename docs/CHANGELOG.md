@@ -25,6 +25,8 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 - Supported PHP versions are now 8.3, 8.4, 8.5, and 8.6.
 - The installer checks the server's PHP version first. On an unsupported version it shows the required and current versions instead of the form, and changes nothing.
 - When the emergency `reset-password.php` can't delete itself, the reason is now written to `storage/logs/error.log`. The page still asks you to delete the file by hand.
+- The update check no longer relies on a PHP feature that PHP 8.5 deprecated. It works the same on every supported version.
+- The README now lists the PHP extensions Lumora Guestbook needs.
 
 ## [0.3.0] — 2026-08-21
 
