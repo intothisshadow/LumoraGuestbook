@@ -5,12 +5,11 @@ theme categories, only the canonical themes (`default`, `classic-fansite`)
 are documented — bespoke reskins under `custom themes/` are not. Test
 infrastructure (`PHP Test Suite/`) is not documented either.
 
-## [Unreleased]
+## [0.4.0] — 2027-01-01
 
 ### Security
 
 - The request's `Host` header is now validated before it is used in the notification emails' `From:` address or in the pre-install redirect. Anything other than a plain hostname (with optional port) falls back to `localhost`.
-
 - The update system now validates everything it takes from settings and from GitHub before use: the repository name, the access token, release download URLs (https on GitHub hosts only), archive file names and version numbers. A malicious release can no longer write outside `storage/updates/`, and the cached release record is re-checked when it is read.
 - Backup downloads and deletes now require the file to sit directly inside the backups folder; a sibling folder sharing the name prefix no longer passes.
 - Notification email headers (`From`, `To`, `Subject`) have line breaks and control characters removed.

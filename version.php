@@ -19,6 +19,6 @@ declare(strict_types=1);
  */
 
 return [
-    'version' => '0.3.0',
+    'version' => '0.4.0',
     'min_php' => '8.3.0',
 ];

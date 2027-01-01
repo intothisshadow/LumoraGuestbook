@@ -15,7 +15,7 @@ declare(strict_types=1);
  * @license GPL-3.0-or-later <https://www.gnu.org/licenses/gpl-3.0>
  * @link https://coding.unloved-heart.net/scripts/lumoraguestbook
  * @source https://github.com/intothisshadow/LumoraGuestbook
- * @since 0.3.1
+ * @since 0.4.0
  */
 
 function installerMinimumPhp(): string

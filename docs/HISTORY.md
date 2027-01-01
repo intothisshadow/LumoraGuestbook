@@ -4,6 +4,257 @@ Archive of completed TODO.md tickets, moved here on release.
 
 ---
 
+## v0.4.0 (2027-01-01)
+
+Third public release. PHP 8.3 is the new minimum and PHP 8.6 is supported.
+Also: a hardened update system, stronger password hashes, and a fix for
+password reset links that expired immediately on servers ahead of UTC. See
+`docs/CHANGELOG.md` for the user-facing changelog.
+
+## LGB-033. Code Comment Cleanup
+
+**Status:** Complete
+
+Go through the **entire codebase** and review all code comments for clarity and usefulness.
+
+Comments should explain intent or non-obvious behavior, not document every implementation detail. Avoid listing callers, enumerating every affected function, describing obvious control flow, or explaining routine performance characteristics.
+
+- Remove **extraneous, redundant, or unnecessary comments** that do not add meaningful information.
+- Keep comments that explain **why** something is done, non-obvious behavior, important constraints, workarounds, security considerations, or other context that cannot be understood easily from the code itself.
+- Rewrite overly verbose comments to be **short, clear, and to the point**.
+- Avoid comments that merely restate what the code already clearly does.
+- Comments should explain **intent or non-obvious behavior**, not document every implementation detail.
+- Avoid listing every function that calls a helper, enumerating every affected code path, or explaining obvious control flow.
+- Detailed explanations of **how or why a change was introduced**, historical context, TODO history, or implementation history generally belong in **git history, commit messages, changelogs, or project documentation**, rather than inline code comments.
+- Keep comments consistent in tone and style throughout the codebase.
+- Do not remove important documentation, licensing/copyright notices, file headers, or comments required by the project.
+- Do not change functionality or behavior; this is strictly a **comment cleanup and refinement** task.
+
+The goal is for every remaining comment to be **useful, concise, and intentional**, with the code itself carrying as much of the explanation as reasonably possible.
+
+## LGB-034. PHP 8.5's `mail()` now warns on sendmail failure — decide how to handle it
+
+**Status:** Complete
+
+PHP 8.5 changed `mail()`'s behavior: when the configured `sendmail_path`
+exits non-zero, it now emits a real `E_WARNING`
+("Sendmail exited with non-zero exit code 127") — PHP 8.2/8.3/8.4 silently
+return `false` in the identical situation, with no warning. Confirmed
+directly (`php8.2` through `php8.5 -r 'mail(...)'` against a broken
+`sendmail_path`) — this is PHP 8.5 core behavior, not project-specific.
+
+Surfaced via `PHP Test Suite/`'s Docker matrix: the `php85` container has
+no MTA installed, so `Integration/AuthServiceTest`'s three
+password-reset-email tests (`test_request_password_reset_sets_a_hashed_token_and_expiry`,
+`test_request_password_reset_works_by_email_too`,
+`test_a_second_reset_request_within_the_rate_limit_window_does_not_replace_the_token`)
+now trigger the warning (`PHPUnit`: "OK, but there were issues! ... Warnings: 1").
+Not a failure, not an `E_DEPRECATED` warning (doesn't violate CLAUDE.md's
+"zero `E_DEPRECATED`" bar), and not dead code — `include/functions.php`'s
+`mail()` call is legitimate, needed functionality, so nothing was changed
+there.
+
+**Decision:** keep the app's behavior, and give the tests a no-op mail program
+(see `DECISIONS.md`).
+
+- [x] Docker matrix: `sendmail_path=/bin/true` in `Dockerfile.test` (in place since 2026-11-23).
+- [x] Outside Docker: the Composer test scripts pass the same setting, so a local run on PHP 8.5+ is clean and never sends real email.
+- [x] Confirm a failed `mail()` in the app on PHP 8.3 through 8.6: the page continues and `false` is returned; 8.5+ only adds a log line with the exit code.
+- [x] Correct the code comments that said `mail()` fails without a warning, and add a `docs/TROUBLESHOOTING.md` entry for the log lines.
+
+## LGB-035. Require PHP 8.3 minimum, with a support notice in the next release notes
+
+**Status:** Complete
+
+Raise the minimum PHP version from 8.2 to 8.3. Supported versions become
+8.3, 8.4, 8.5, and 8.6; 8.5 stays the primary development target.
+
+- [x] `version.php`: set `min_php` to `8.3.0`, so the updater on existing PHP 8.2 installs stops before replacing any files.
+- [x] `UpdaterService.php`: raise both hard-coded `8.2.0` checks and the "PHP 8.2 or newer is required" message to 8.3.
+- [x] `PHP Test Suite/`: drop 8.2 from the Docker matrix (`docker-compose.test.yml`, `Dockerfile.test` default, `run-tests-all-php.sh`, `README.md`), and raise `composer.json` (`require.php`, `config.platform.php`, then refresh the lock file) and `psalm.xml`'s `phpVersion`. Review the `8.2.0` fixtures in `UpdaterServicePipelineTest`.
+- [x] `README.md`: update the Requirements list and the `min_php` example.
+- [x] `CLAUDE.md` and `MEMORY.md`: update the PHP compatibility rules to an 8.3 minimum, and record the decision in `DECISIONS.md`.
+- [x] `docs/CHANGELOG.md`: add the new minimum under `[Unreleased]`.
+- [x] Full test suite, `composer stan`, and `composer taint` pass on PHP 8.3 through 8.6.
+- [x] Include the following notice in the next release notes:
+
+> Just a quick update on my scripts: since PHP 8.2’s active support wrapped up back on December 31, 2024, and its security support officially ended on December 31, 2026, I’ll be stepping away from testing and supporting PHP 8.2 moving forward. Starting with this release, PHP 8.3 is the minimum required version.
+> 
+> Recommendation: To keep everything running smoothly and securely, I recommend upgrading to PHP 8.3, 8.4, 8.5, or 8.6 (for what it’s worth, I’m currently running 8.5 myself!).
+> 
+> Additionally, following the PHP 8.6 launch on November 19, I’ve officially added support for it across my projects!
+> 
+> Thanks for understanding! ✨
+
+## LGB-037. Installer PHP version check
+
+**Status:** Complete
+
+The installer never checks the server's PHP version. Once LGB-035 raises the
+minimum to PHP 8.3, the updater will stop existing 8.2 sites from updating,
+but nothing stops a new install on 8.2. Ship this together with LGB-035.
+
+- [x] `install/index.php`: compare `PHP_VERSION` with `min_php` from `version.php`, rather than hard-coding the version again.
+- [x] Run the check before the service classes are loaded, so newer syntax in those files can't cause a fatal error before the message appears. The installer file itself must still parse on older PHP versions.
+- [x] On an unsupported version, show a clear page naming the required and current PHP versions, with no form, and refuse POST requests too. Nothing is written to the database or `config/`.
+- [x] Add a test for the version comparison, and confirm the page on a real PHP 8.2 server using a throwaway copy, never the live source tree.
+- [x] Update `README.md` (Requirements/installation) and `docs/CHANGELOG.md`, and add a `docs/TROUBLESHOOTING.md` entry for the message.
+
+## LGB-038. PHP 8.3–8.6 compatibility and deprecated code audit
+
+**Status:** Complete — see `PHP-COMPATIBILITY-AUDIT.md`
+
+Check all project PHP for deprecated, removed or changed PHP behavior, and for
+leftover code that only served PHP versions below 8.3.
+
+**Perform the audit and produce its findings before modifying anything.** That
+covers code, configuration, tests and documentation. Until the findings report
+is complete, the only files to write are the report itself and this ticket's
+checkboxes.
+
+Full instructions, including the severity levels and what each finding must
+contain:
+`php-8.3-8.6-compatibility-audit-prompt.md`.
+Where that file and `CLAUDE.md` disagree, `CLAUDE.md` wins.
+
+Already done, so only confirm it: the 8.3 minimum (LGB-035), PHP 8.5's
+`mail()` warning (LGB-034) and the installer version check (LGB-037).
+
+### Project notes
+
+- `install/index.php`, `install/php-version-check.php` and `version.php` must still parse on PHP 7.4, so the installer can show its version message. Do not modernize them.
+- The `function_exists()` guards in `include/functions.php` and `core-paths.php` wrap the project's own helpers. They are not PHP polyfills.
+- The app ships no vendor code. Report problems in the test suite's Composer packages separately.
+- There is no GitHub Actions setup. The Docker matrix (`run-tests-all-php.sh`) does that job, so do not add a workflow.
+
+### Audit
+
+- [x] Go through the official PHP migration guides for 8.3, 8.4, 8.5 and 8.6 (deprecated features and incompatible changes), plus earlier deprecations still in use, and check every PHP file in `LumoraGuestbook/`, including `admin/`, `install/` and `themes/`.
+- [x] Check the PHP extensions, INI settings and built-in functions the code uses for changes in each version.
+- [x] Run PHPStan against each supported PHP version, and once over `install/`, which `phpstan.neon` normally excludes.
+- [x] Look for outdated patterns, pre-8.3 workarounds, and missing or inconsistent types.
+- [x] Check that every stated PHP requirement agrees: READMEs, docs, admin pages, installer, updater, test suite. Known: `install-tracking-server/README.md` still says "PHP 8.2+"; decide whether that separate server should follow the 8.3 minimum.
+- [x] Decide whether `UpdaterService.php`'s two hard-coded `8.3.0` checks should read `min_php` from `version.php`, as the installer does.
+- [x] Write the report to `PHP-COMPATIBILITY-AUDIT.md` in the project root, grouped by severity, with confirmed issues separate from possible ones, and show the findings to Ariane in chat.
+
+### Fixes (only after the findings are produced)
+
+- [x] Fix the verified issues with small, targeted changes that still work on PHP 8.3. Never hide a deprecation message instead of fixing its cause.
+- [x] Ask Ariane before any fix that needs an architectural decision or could change how the app behaves.
+- [x] Record every finding that is not fixed in the report, with the reason.
+
+### Testing
+
+- [x] `php -l` on every PHP file under PHP 8.3, 8.4, 8.5 and 8.6.
+- [x] Full test suite on all four versions with `E_ALL`, with no warnings, notices or deprecations.
+- [x] Open the main public, admin and installer pages on each version with `E_ALL` and check the error log, using a throwaway copy and never the live source tree.
+- [x] `composer stan`, `composer taint` and `composer taint-selftest` pass.
+- [x] Add the run to `PHP Test Suite/TEST_LOG.md`, and finish the report with a compatibility and test result for each PHP version. Mark a version as verified only if it was actually tested.
+- [x] Update `docs/CHANGELOG.md` and any README affected by the fixes.
+
+## LGB-039. Fix password reset expiry on non-UTC servers
+
+**Status:** Complete
+
+Expiry times are saved in UTC but read in the server's timezone. Ahead of UTC
+(for example Europe/Helsinki), a password reset link counts as expired
+immediately, the limit on repeated reset requests never applies, and
+"Remember me" ends a few hours early. Behind UTC, links stay valid for hours
+too long and new reset requests are refused for hours. Found in the LGB-038
+audit (finding B1); not related to the PHP version.
+
+- [x] `AuthService.php`: read stored expiry times as UTC in `attemptRememberLogin()`, `hasRecentResetRequest()`, `isValidResetToken()` and `resetPassword()`.
+- [x] `admin/update.php`: show UTC times where the label says "UTC".
+- [x] Add tests for reset links, the reset request limit and "Remember me" with the timezone ahead of, behind and at UTC.
+- [x] Full test suite on PHP 8.3 to 8.6, `composer stan` and `composer taint` pass.
+- [x] Update `docs/CHANGELOG.md`.
+
+## LGB-042. Handle array input in forms and links
+
+**Status:** Complete
+
+A crafted request such as `csrf_token[]=x` sends an array where the code
+expects text, which causes a `TypeError` and an HTTP 500. On normal pages the
+visitor sees only the generic error message, but each request fills the error
+log. The installer has no error handler of its own, so if the server displays
+errors it shows file paths. Normal visitors never trigger this, and it is the
+same on every PHP version. From the LGB-038 audit (finding L3).
+
+- [x] `lgb_csrf_verify()`: treat anything that is not a string as an invalid token, so every form and link gets its normal "expired" or "invalid" message.
+- [x] `SpamService::submittedTooFast()`: treat an array as a malformed timestamp.
+- [x] `admin/entries.php`: an array in `filter` falls back to "all".
+- [x] Record numbers such as `entry_id[]=x`: `(int)` turned an array into record #1. It now counts as 0. Found while working on this ticket.
+- [x] The honeypot counts an array as filled in, so a bot can't avoid it that way.
+- [x] `AuthService`: ignore a "Remember me" cookie that is not a string, in `logout()` and `checkRememberCookie()`.
+- [x] Text fields read with `(string) $_POST[...]`: an array currently becomes the word "Array" plus a logged warning. Treat it as empty instead, ideally with one small helper in `include/functions.php`.
+- [x] `install/index.php`: confirm array input shows a normal error and no file paths. The file must still parse on PHP 7.4.
+- [x] Add tests for each case, and run the full suite, `composer stan` and `composer taint`.
+- [x] Update `docs/CHANGELOG.md`.
+
+## LGB-043. Upgrade older password hashes at login
+
+**Status:** Complete
+
+PHP 8.4 raised the default bcrypt cost from 10 to 12, which makes stolen
+hashes slower to guess. Hashes made on PHP 8.3 keep cost 10 until the next
+password change. They still work and are secure. From the LGB-038 audit
+(finding L4).
+
+- [x] PHP 8.3 keeps its own default cost of 10 (changed to 12 in LGB-044). Its default is 10, so a plain `password_needs_rehash()` check there would *lower* a cost-12 hash, for example after moving to a server with older PHP. Never lower the cost.
+- [x] `AuthService::attemptLogin()`: after a successful login, save a new hash if the stored one is weaker.
+- [x] Do not use `updatePassword()` for this, because it signs out every remembered device.
+- [x] If saving the new hash fails, log it and let the login continue.
+- [x] Add tests: a weaker hash is upgraded, a current or stronger one is left alone, a failed login changes nothing, and remembered devices stay signed in.
+- [x] Full suite on PHP 8.3 to 8.6, `composer stan` and `composer taint` pass.
+- [x] Update `docs/CHANGELOG.md`.
+
+## LGB-044. Use password hash cost 12 on every PHP version
+
+**Status:** Complete
+
+PHP 8.3 creates bcrypt hashes with cost 10, PHP 8.4 and newer with cost 12.
+Use 12 everywhere. Follows up on LGB-043, which kept PHP's own default.
+
+- [x] `AuthService`: create every password hash in one place, with cost 12.
+- [x] Login upgrades any weaker hash to that cost, on PHP 8.3 too. A stronger hash is still never lowered.
+- [x] Tests for new accounts, password changes, password resets and login.
+- [x] Full suite on PHP 8.3 to 8.6, `composer stan` and `composer taint` pass.
+- [x] Update `DECISIONS.md` and `docs/CHANGELOG.md`.
+
+## LGB-SEC-003. Stop trusting the raw Host header
+
+**Status:** Complete.
+
+Stop trusting the raw `Host` header (found by LGB-036's
+taint analysis). `lgb_send_mail()` put `$_SERVER['HTTP_HOST']`
+straight into the `From:` header, and `lgb_detect_base_url()` used it
+for the pre-install redirect. Both now go through
+`lgb_request_host()` (`include/functions.php`), which accepts only a
+plain `hostname[:port]` or bracketed IPv6 literal and otherwise falls
+back to `localhost`. Covered by `FunctionsTest`. A redirect built from
+a valid but attacker-chosen host remains possible by design (the
+pre-install redirect has no configured base URL to use instead).
+
+## LGB-SEC-004. Harden the update system and output paths
+
+**Status:** Complete.
+
+Harden the update system and a few output paths (found
+by acting on LGB-036's baseline instead of accepting it). New
+`UpdateInputGuard` validates the GitHub repo, token, release URLs,
+archive file names and version before they reach a URL, request
+header or path. Fixed: a release asset name or tag could carry `../`
+into `storage/updates/`; release download URLs were fetched with any
+scheme or host; the cached release record was trusted as stored.
+Also: `UpdaterService::fullBackupPath()` now requires a trailing
+separator in its containment check (a sibling folder sharing the
+prefix passed); mail `From`/`To`/`Subject` go through
+`lgb_header_value()`; the configured base URL and entry websites go
+through `lgb_http_url()`; the pre-install and post-sign redirects are
+relative, so the Host header never picks the target; the theme slug is
+validated before it becomes a path; AJAX JSON uses
+`lgb_json_encode()` (HEX flags) plus `nosniff`.
+
 ## v0.3.0 (2026-08-21)
 
 Second public release — a fuller Markdown subset for Updates-page release
