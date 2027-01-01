@@ -27,7 +27,7 @@ infrastructure (`PHP Test Suite/`) is not documented either.
 - When the emergency `reset-password.php` can't delete itself, the reason is now written to `storage/logs/error.log`. The page still asks you to delete the file by hand.
 - The update check no longer relies on a PHP feature that PHP 8.5 deprecated. It works the same on every supported version.
 - The README now lists the PHP extensions Lumora Guestbook needs.
-- Admin passwords saved with an older, weaker hash setting are upgraded automatically at the next login with the password. This happens on PHP 8.4 and newer, where PHP's default is stronger. Nobody is signed out.
+- Admin passwords are now stored with the same strong hash setting (bcrypt cost 12) on every PHP version; PHP 8.3 used a weaker default. Older passwords are upgraded automatically at the next login with the password. Nobody is signed out.
 
 ### Fixed
 

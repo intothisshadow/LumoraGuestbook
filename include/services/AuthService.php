@@ -37,6 +37,9 @@ final class AuthService
     private const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
     private const LOGIN_RATE_LIMIT_WINDOW_MINUTES = 15;
 
+    /** Set explicitly because PHP 8.3 defaults to only 10. */
+    private const PASSWORD_COST = 12;
+
     private function __construct()
     {
     }
@@ -89,17 +92,22 @@ final class AuthService
         return true;
     }
 
+    private static function hashPassword(string $password): string
+    {
+        return password_hash($password, PASSWORD_BCRYPT, ['cost' => self::PASSWORD_COST]);
+    }
+
     /**
-     * Saves a stronger hash when this PHP version's default cost is higher.
+     * Replaces a hash made with a lower cost.
      *
-     * Not password_needs_rehash(): it also reports a hash that is stronger
-     * than the default, which would weaken it after a move to PHP 8.3.
+     * Not password_needs_rehash(): it also reports a stronger hash, which
+     * would then be weakened.
      */
     private static function upgradePasswordHash(int $adminId, string $password, string $currentHash): void
     {
         $info = password_get_info($currentHash);
 
-        if ($info['algo'] !== PASSWORD_BCRYPT || $info['options']['cost'] >= PASSWORD_BCRYPT_DEFAULT_COST) {
+        if ($info['algo'] !== PASSWORD_BCRYPT || $info['options']['cost'] >= self::PASSWORD_COST) {
             return;
         }
 
@@ -107,7 +115,7 @@ final class AuthService
             // Matching the old hash keeps a password changed meanwhile from being overwritten.
             GuestbookDB::query(
                 'UPDATE lgb_admins SET password_hash = :new_hash WHERE id = :id AND password_hash = :old_hash',
-                ['new_hash' => password_hash($password, PASSWORD_BCRYPT), 'id' => $adminId, 'old_hash' => $currentHash]
+                ['new_hash' => self::hashPassword($password), 'id' => $adminId, 'old_hash' => $currentHash]
             );
         } catch (\PDOException $e) {
             lgb_log_error("Password hash upgrade for admin #$adminId failed: " . $e->getMessage());
@@ -348,7 +356,7 @@ final class AuthService
             [
                 'username' => $username,
                 'email' => $email,
-                'hash' => password_hash($password, PASSWORD_DEFAULT),
+                'hash' => self::hashPassword($password),
                 'role' => $role,
                 'created_at' => gmdate('Y-m-d H:i:s'),
             ]
@@ -432,7 +440,7 @@ final class AuthService
     {
         GuestbookDB::query(
             'UPDATE lgb_admins SET password_hash = :hash WHERE id = :id',
-            ['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $adminId]
+            ['hash' => self::hashPassword($newPassword), 'id' => $adminId]
         );
 
         self::clearRememberTokens($adminId);
@@ -556,7 +564,7 @@ final class AuthService
 
         GuestbookDB::query(
             'UPDATE lgb_admins SET password_hash = :hash, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = :id',
-            ['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $admin['id']]
+            ['hash' => self::hashPassword($newPassword), 'id' => $admin['id']]
         );
 
         self::clearRememberTokens((int) $admin['id']);
